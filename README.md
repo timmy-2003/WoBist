@@ -32,9 +32,11 @@ Zusätzlich gibt es ein spielübergreifendes Dashboard mit einem Punktesystem. F
 
 MonoRepo
 
+Alles in **TypeScript**.
+
 ### Frontend
 
-React
+React mit Vite
 
 Libs:
 
@@ -43,7 +45,7 @@ Libs:
 
 ### Backend
 
-Node.js mit Express und SQL
+Node.js mit Express, Socket.IO und SQLite (`node:sqlite`)
 
 ### Geodaten
 
@@ -63,6 +65,63 @@ out center;
 ```
 
 Die Daten aus Overpass müssen …
+
+## Projektstruktur
+
+```
+WoBist/
+├── frontend/            React + Vite + MapLibre GL JS
+│   ├── src/
+│   │   ├── components/  UI-Komponenten (z. B. GameMap)
+│   │   └── lib/         Hilfsmodule (z. B. Socket.IO-Client)
+│   └── nginx.conf       Webserver + Proxy zum Backend (Deployment)
+├── backend/             Node.js + Express + Socket.IO
+│   └── src/
+│       ├── routes/      REST-Endpunkte unter /api
+│       ├── socket/      Echtzeit-Events (Lobby, Spielverlauf)
+│       └── questions/   Logik zur Beantwortung der Fragentypen
+├── database/            SQLite
+│   ├── migrations/      SQL-Schema (läuft beim Backend-Start)
+│   └── seeds/           Test- und Geodaten-Importe
+├── data/
+│   ├── overpass/        Overpass-Queries
+│   └── raw/             heruntergeladene Rohdaten (nicht im Git)
+└── docker-compose.yml   Deployment (Frontend + Backend)
+```
+
+## Entwicklung
+
+Voraussetzung: Node.js ≥ 24
+
+```bash
+npm install          # installiert Frontend und Backend (npm Workspaces)
+npm run dev          # startet Backend (:3000) und Frontend (:5173)
+npm run typecheck    # TypeScript-Prüfung für beide Workspaces
+```
+
+Das Backend legt die SQLite-Datei `database/wobist.db` beim ersten Start an und führt die Migrationen aus. Das Frontend leitet `/api` und `/socket.io` an das Backend weiter. Der Status ist unter http://localhost:5173/api/health abrufbar.
+
+Das Backend läuft ohne Build-Schritt: Node führt die `.ts`-Dateien direkt aus und entfernt dabei nur die Typen. Deshalb gilt im Backend:
+
+- Relative Imports mit Endung schreiben (`./db.ts`).
+- Keine TypeScript-Features, die Code erzeugen (`enum`, `namespace`, Constructor-Parameter-Properties). `tsc` meldet diese Fehler.
+
+Optional kann `backend/.env` angelegt werden; ohne Datei gelten diese Defaults:
+
+```
+PORT=3000
+CORS_ORIGIN=http://localhost:5173
+DATABASE_PATH=database/wobist.db
+```
+
+## Deployment
+
+```bash
+npm run docker:up    # baut und startet Frontend + Backend
+npm run docker:down  # stoppt alles
+```
+
+Die App ist danach unter http://localhost:8080 erreichbar. nginx liefert das Frontend aus und leitet `/api` und `/socket.io` an das Backend weiter. Die SQLite-Datenbank liegt im Docker-Volume `db-data` und bleibt bei Neustarts erhalten.
 
 ## Fragentypen
 

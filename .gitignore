@@ -1,0 +1,23 @@
+node_modules/
+dist/
+build/
+coverage/
+
+.env
+.env.local
+.env.*.local
+
+*.log
+npm-debug.log*
+
+.DS_Store
+.idea/
+.vscode/
+
+# Große Geodaten-Downloads nicht committen
+data/raw/*
+!data/raw/.gitkeep
+
+# Lokale SQLite-Datenbank
+database/*.db
+database/*.db-*
