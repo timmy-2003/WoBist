@@ -1,5 +1,6 @@
 import type { Answer, Question, QuestionType } from '../../../shared/questions.ts';
 import { getQuestionContext, LobbyError } from '../lobby/lobbies.ts';
+import { answerPoiRadius } from './poi-radius.ts';
 import { answerRadar } from './radar.ts';
 import { answerThermometer } from './thermometer.ts';
 import type { QuestionHandler, QuestionHandlers } from './types.ts';
@@ -8,6 +9,7 @@ import type { QuestionHandler, QuestionHandlers } from './types.ts';
 const handlers: QuestionHandlers = {
   radar: answerRadar,
   thermometer: answerThermometer,
+  poiRadius: answerPoiRadius,
 };
 
 const isQuestionType = (type: unknown): type is QuestionType => typeof type === 'string' && Object.hasOwn(handlers, type);

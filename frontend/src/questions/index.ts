@@ -1,15 +1,17 @@
 import type { Answer, QuestionType } from '../../../shared/socket-events.ts';
+import { poiRadiusUi } from './poi-radius.tsx';
 import { radarUi } from './radar.tsx';
 import { thermometerUi } from './thermometer.tsx';
 import type { AnswerMapLayers, QuestionUi, QuestionUis } from './types.ts';
 
-export type { PickRequest, QuestionFormProps } from './types.ts';
+export type { AnswerMapLayers, PickRequest, QuestionFormProps } from './types.ts';
 
 // Neuer Fragentyp: eigene Datei, hier eine Zeile ergänzen (siehe shared/questions.ts).
 // Die Reihenfolge ist die Reihenfolge in der Auswahlliste.
 export const questionUis: QuestionUis = {
   radar: radarUi,
   thermometer: thermometerUi,
+  poiRadius: poiRadiusUi,
 };
 
 export const questionTypes = Object.keys(questionUis) as QuestionType[];

@@ -46,17 +46,54 @@ export interface ThermometerAnswer {
 }
 
 // ---------------------------------------------------------------------------
+// Ort im Umkreis (POI aus der Datenbank)
+// ---------------------------------------------------------------------------
+
+/** Gruppen der POIs in der Datenbank, siehe backend/src/seeds/osm-pois.ts */
+export type PoiGroup = 'sight' | 'historic' | 'school' | 'food';
+
+/** Ein POI, wie ihn Suche und Antworten ans Frontend schicken */
+export interface PoiSummary {
+  id: number;
+  name: string;
+  /** z. B. 'museum', 'cafe', 'school' */
+  category: string;
+  categoryGroup: PoiGroup;
+  /** Aus OSM `addr:street`, unterscheidet gleichnamige Orte; fehlt bei etwa einem Drittel */
+  street: string | null;
+  position: LngLat;
+}
+
+export type PoiRadius = 200 | 500 | 1000;
+
+/** Liegt ein Versteck innerhalb des Radius um einen gewählten Ort? */
+export interface PoiRadiusQuestion {
+  type: 'poiRadius';
+  poiId: number;
+  radiusMeters: PoiRadius;
+}
+
+export interface PoiRadiusAnswer {
+  type: 'poiRadius';
+  poi: PoiSummary;
+  radiusMeters: PoiRadius;
+  within: boolean;
+}
+
+// ---------------------------------------------------------------------------
 // Unions: neue Fragentypen hier je eine Zeile ergänzen
 // ---------------------------------------------------------------------------
 
 /** Fragen gelten für alle Verstecke, die noch im Spiel sind (ohne das eigene), und werden vom Server beantwortet */
 export type Question =
   | RadarQuestion
-  | ThermometerQuestion;
+  | ThermometerQuestion
+  | PoiRadiusQuestion;
 
 export type Answer =
   | RadarAnswer
-  | ThermometerAnswer;
+  | ThermometerAnswer
+  | PoiRadiusAnswer;
 
 export type QuestionType = Question['type'];
 

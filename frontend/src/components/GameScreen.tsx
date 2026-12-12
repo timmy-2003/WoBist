@@ -8,7 +8,7 @@ import type {
   QuestionResult,
   QuestionType,
 } from '../../../shared/socket-events.ts';
-import { answerToMap, describeAnswer, questionTypes, questionUis, type PickRequest } from '../questions/index.ts';
+import { answerToMap, describeAnswer, questionTypes, questionUis, type AnswerMapLayers, type PickRequest } from '../questions/index.ts';
 import './GameScreen.css';
 import StatusMessage from './StatusMessage.tsx';
 import GameMap, { type MapArea, type MapPoint } from './GameMap.tsx';
@@ -39,7 +39,8 @@ interface AskedQuestion {
 
 interface Message {
   text: string;
-  isError: boolean;
+  /** success nur bei einem Treffer; ein Fehltipp ist kein Erfolg und wird neutral angezeigt */
+  tone: 'success' | 'info' | 'error';
 }
 
 interface GameScreenProps {
@@ -84,6 +85,8 @@ export default function GameScreen({
   const [activeQuestion, setActiveQuestion] = useState<number | null>(null);
   const [questionFormOpen, setQuestionFormOpen] = useState(false);
   const [questionType, setQuestionType] = useState<QuestionType>(questionTypes[0]);
+  // Vorschau des offenen Formulars, z. B. der gewählte Ort vor dem Fragen
+  const [questionPreview, setQuestionPreview] = useState<AnswerMapLayers | null>(null);
 
   const me = lobby.players.find((player) => player.id === playerId);
   // Nur die erste Position wird per Tipp gesetzt, danach wird der eigene Marker gezogen
@@ -137,14 +140,16 @@ export default function GameScreen({
       points.push(...(layers.points ?? []));
       areas.push(...(layers.areas ?? []));
     }
+    points.push(...(questionPreview?.points ?? []));
+    areas.push(...(questionPreview?.areas ?? []));
     questionPick?.picked.forEach((position, index) => {
       points.push({ key: `pick-${index}`, position, label: questionPick.requests[index].label, variant: 'thermometer' });
     });
     return { points, areas };
     // isStale hängt nur von others.length ab
-  }, [lobby.players, lobby.guesses, lobby.guessRadiusMeters, playerId, hidingSpot, asked, activeQuestion, questionPick, others.length]);
+  }, [lobby.players, lobby.guesses, lobby.guessRadiusMeters, playerId, hidingSpot, asked, activeQuestion, questionPick, questionPreview, others.length]);
 
-  const showError = (error: string | null) => setMessage(error ? { text: error, isError: true } : null);
+  const showError = (error: string | null) => setMessage(error ? { text: error, tone: 'error' } : null);
 
   const ask = async (question: Question) => {
     // Der Ref sperrt auch zwei Klicks vor dem nächsten React-Render.
@@ -217,7 +222,11 @@ export default function GameScreen({
         break;
       case 'guess': {
         const result = await onGuess(lngLat);
-        setMessage(result.ok ? { text: describeGuess(result), isError: false } : { text: result.error, isError: true });
+        if (!result.ok) {
+          showError(result.error);
+          break;
+        }
+        setMessage({ text: describeGuess(result), tone: result.foundPlayerNames.length > 0 ? 'success' : 'info' });
         break;
       }
     }
@@ -315,7 +324,7 @@ export default function GameScreen({
             <p className="question-prompt">{questionUis[questionType].label.split(':').slice(1).join(':').trim() || questionUis[questionType].label}</p>
             <fieldset className="question-form" disabled={questionPending || questionPick !== null}>
               <legend className="question-sr-only">Frage vorbereiten</legend>
-              <QuestionForm key={questionType} onAsk={ask} pickPoints={pickPoints} />
+              <QuestionForm key={questionType} onAsk={ask} pickPoints={pickPoints} onPreview={setQuestionPreview} />
             </fieldset>
             {questionPending && <StatusMessage tone="loading">Frage wird ausgewertet …</StatusMessage>}
           </section>
@@ -328,12 +337,12 @@ export default function GameScreen({
 
   return (
     <div className="game">
-      <GameMap lobby={lobby} playerId={playerId} onLeave={onLeave} onPositionMoveStart={beginPositionMove} onPositionMove={movePosition} points={points} areas={areas} onPick={pickMode || questionPick ? handlePick : null} />
+      <GameMap lobby={lobby} playerId={playerId} onLeave={onLeave} onPositionMoveStart={beginPositionMove} onPositionMove={movePosition} points={points} areas={areas} onPick={pickMode || questionPick ? handlePick : null} focus={questionPreview?.points?.[0]?.position ?? null} />
 
       <div className="map-controls game-action-panel" aria-label="Spielaktionen">
         {controls}
         {pickHint && <div className="question-pick-guide" role="status"><strong>{questionPick ? `Punkt ${questionPick.picked.length + 1} von ${questionPick.requests.length}` : 'Auf der Karte auswählen'}</strong><p>{pickHint}</p><button type="button" className="secondary" onClick={() => { cancelQuestionPick(); setPickMode(null); }}>Auswahl abbrechen</button></div>}
-        {message && <StatusMessage tone={message.isError ? 'error' : 'success'}>{message.text}</StatusMessage>}
+        {message && <StatusMessage tone={message.tone}>{message.text}</StatusMessage>}
         {asked[0] && (
           <section className="question-result" aria-label="Neueste Antwort" aria-live="polite">
             <div className="question-result-heading"><span className="question-eyebrow">NEUESTE ANTWORT</span><span className="question-number">#{asked[0].number}</span></div>

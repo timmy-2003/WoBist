@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { db } from '../src/db.ts';
-import { findDistrictAt, findNearestPark, findPoisWithin, findStationsWithin } from '../src/geodata/index.ts';
+import { findDistrictAt, findPoisWithin, getPoi, searchPois, summarizePoi } from '../src/geodata/index.ts';
 
-// Kleine Testdaten statt echter Importe: ein quadratischer „Bezirk“, ein Park, zwei Haltestellen, ein POI
+// Kleine Testdaten statt echter Importe: ein quadratischer „Bezirk“ und einige POIs
 const square = (minLng: number, minLat: number, size: number) =>
   JSON.stringify({
     type: 'Polygon',
@@ -19,12 +19,16 @@ const square = (minLng: number, minLat: number, size: number) =>
   });
 
 db.prepare('INSERT INTO districts (number, name, geojson) VALUES (?, ?, ?)').run(1, 'Innere Stadt', square(16.35, 48.19, 0.04));
-db.prepare('INSERT INTO parks (name, geojson) VALUES (?, ?)').run('Stadtpark', square(16.376, 48.203, 0.004));
-db.prepare('INSERT INTO stations (name, type, lat, lng) VALUES (?, ?, ?, ?)').run('Stephansplatz', 'ubahn', 48.2083, 16.3721);
-db.prepare('INSERT INTO stations (name, type, lat, lng) VALUES (?, ?, ?, ?)').run('Praterstern', 'ubahn', 48.2186, 16.3925);
-db.prepare('INSERT INTO pois (source, external_id, category, name, lat, lng) VALUES (?, ?, ?, ?, ?, ?)').run(
-  'osm', 'n1', 'church', 'Stephansdom', 48.2085, 16.3725,
+
+const insertPoi = db.prepare(
+  `INSERT INTO pois (source, osm_type, osm_id, category, category_group, name, tags, lat, lng)
+   VALUES ('osm', 'node', ?, ?, ?, ?, ?, ?, ?)`,
 );
+insertPoi.run(1, 'attraction', 'sight', 'Stephansdom', '{}', 48.2085, 16.3725);
+insertPoi.run(2, 'cafe', 'food', 'Café Central', '{"addr:street":"Herrengasse"}', 48.2104, 16.3655);
+insertPoi.run(3, 'fast_food', 'food', "McDonald's", '{"addr:street":"Handelskai"}', 48.2311, 16.3869);
+insertPoi.run(4, 'fast_food', 'food', "McDonald's", '{}', 48.1980, 16.3480);
+insertPoi.run(5, 'museum', 'sight', 'Central Museum 100% echt', '{}', 48.2000, 16.3600);
 
 const STEPHANSDOM = { lng: 16.3725, lat: 48.2085 };
 
@@ -33,19 +37,44 @@ test('findDistrictAt', () => {
   assert.equal(findDistrictAt({ lng: 16.5, lat: 48.3 }), null);
 });
 
-test('findNearestPark', () => {
-  assert.equal(findNearestPark(STEPHANSDOM)?.name, 'Stadtpark');
-});
-
-test('findStationsWithin sortiert nach Abstand', () => {
-  assert.deepEqual(
-    findStationsWithin(STEPHANSDOM, 200).map((station) => station.name),
-    ['Stephansplatz'],
-  );
-  assert.equal(findStationsWithin(STEPHANSDOM, 3000).length, 2);
-});
-
 test('findPoisWithin nach Kategorie', () => {
-  assert.equal(findPoisWithin(STEPHANSDOM, 100, 'church')[0]?.name, 'Stephansdom');
+  assert.equal(findPoisWithin(STEPHANSDOM, 100, 'attraction')[0]?.name, 'Stephansdom');
   assert.equal(findPoisWithin(STEPHANSDOM, 100, 'museum').length, 0);
+});
+
+test('searchPois: Teilwort, Namensanfang zuerst, ohne Groß-/Kleinschreibung', () => {
+  assert.deepEqual(
+    searchPois('central').map((poi) => poi.name),
+    ['Central Museum 100% echt', 'Café Central'],
+  );
+});
+
+test('searchPois filtert nach Gruppe und findet gleichnamige Orte', () => {
+  assert.deepEqual(searchPois('central', 'food').map((poi) => poi.name), ['Café Central']);
+  assert.equal(searchPois("McDonald's").length, 2);
+  assert.equal(searchPois("McDonald's", 'sight').length, 0);
+});
+
+test('searchPois nimmt % und _ wörtlich', () => {
+  assert.deepEqual(searchPois('100%').map((poi) => poi.name), ['Central Museum 100% echt']);
+  assert.equal(searchPois('_').length, 0);
+});
+
+test('summarizePoi mit und ohne Straße', () => {
+  const [withStreet, withoutStreet] = searchPois("McDonald's").map(summarizePoi);
+  assert.deepEqual(
+    [withStreet.street, withoutStreet.street].sort(),
+    ['Handelskai', null].sort(),
+  );
+  const central = getPoi(searchPois('Café Central')[0].id);
+  assert.ok(central);
+  assert.deepEqual(summarizePoi(central), {
+    id: central.id,
+    name: 'Café Central',
+    category: 'cafe',
+    categoryGroup: 'food',
+    street: 'Herrengasse',
+    position: { lat: 48.2104, lng: 16.3655 },
+  });
+  assert.equal(getPoi(999_999), null);
 });

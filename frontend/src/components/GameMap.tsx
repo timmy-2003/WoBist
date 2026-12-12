@@ -21,7 +21,8 @@ export type PointVariant =
   | 'guess-hit'
   | 'guess-miss'
   | 'thermometer'
-  | 'thermometer-closer';
+  | 'thermometer-closer'
+  | 'poi';
 
 /** Punkt auf der Karte mit Beschriftung */
 export interface MapPoint {
@@ -33,7 +34,7 @@ export interface MapPoint {
   faded?: boolean;
 }
 
-export type AreaVariant = 'miss' | 'radar-within' | 'radar-outside';
+export type AreaVariant = 'miss' | 'radar-within' | 'radar-outside' | 'preview';
 
 /** Kreisfläche mit echtem Radius, z. B. ein Fehltipp oder eine Radar-Antwort */
 export interface MapArea {
@@ -47,6 +48,7 @@ const AREA_COLORS: Record<AreaVariant, string> = {
   miss: '#b3261e',
   'radar-within': '#2f9e44',
   'radar-outside': '#868e96',
+  preview: '#1f6feb',
 };
 
 
@@ -113,8 +115,10 @@ interface GameMapProps {
   onLeave: () => void;
   onPositionMoveStart: () => void;
   onPositionMove: (position: LngLat) => Promise<boolean>;
+  /** Die Karte fliegt hierhin, sobald sich der Punkt ändert, z. B. zu einem in einer Frage gewählten Ort */
+  focus?: LngLat | null;
 }
-export default function GameMap({ lobby, playerId, onLeave, points, areas, onPick, onPositionMoveStart, onPositionMove }: GameMapProps) {
+export default function GameMap({ lobby, playerId, onLeave, points, areas, onPick, onPositionMoveStart, onPositionMove, focus }: GameMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const areasRef = useRef(areas);
@@ -196,6 +200,13 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('keydown', onKey); if (previous?.isConnected) previous.focus(); };
   }, [panel]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !focus || loading) return;
+    map.flyTo({ center: [focus.lng, focus.lat], zoom: Math.max(map.getZoom(), 15), duration: motionDuration(800) });
+    // Nur bei neuen Koordinaten fliegen, nicht bei jedem neuen Objekt
+  }, [focus?.lng, focus?.lat, loading]);
 
   useEffect(() => {
     areasRef.current = areas;

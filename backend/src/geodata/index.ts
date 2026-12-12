@@ -1,8 +1,10 @@
+import type { PoiGroup, PoiSummary } from '../../../shared/questions.ts';
 import type { LngLat } from '../../../shared/socket-events.ts';
 import { db } from '../db.ts';
 import { distanceMeters, pointInArea, type AreaGeometry } from '../geo.ts';
 
-// Lesezugriff auf die Geodaten-Tabellen aus database/migrations/001_init.sql.
+// Lesezugriff auf die Geodaten-Tabellen (database/migrations). Haltestellen und Parks hat
+// 002_pois.sql entfernt; Haltestellen kommen später als pois mit eigener source.
 // Diese Funktionen sind die Schnittstelle zwischen Datenimport (database/seeds) und Fragen
 // (backend/src/questions): Fragen lesen nur hierüber, nie direkt per SQL.
 //
@@ -16,36 +18,22 @@ export interface District {
   geometry: AreaGeometry;
 }
 
-export interface Park {
-  id: number;
-  name: string | null;
-  geometry: AreaGeometry;
-}
-
-export interface Station {
-  id: number;
-  externalId: string | null;
-  name: string;
-  /** z. B. 'ubahn', 'tram', 'bus', 'sbahn' */
-  type: string | null;
-  position: LngLat;
-}
-
 export interface Poi {
   id: number;
   source: string;
+  /** z. B. 'museum', 'cafe', 'school' */
   category: string;
-  name: string | null;
+  categoryGroup: PoiGroup;
+  name: string;
+  brand: string | null;
   tags: Record<string, string>;
   position: LngLat;
 }
 
 let districtCache: District[] | null = null;
-let parkCache: Park[] | null = null;
 
 export function clearGeodataCache(): void {
   districtCache = null;
-  parkCache = null;
 }
 
 function parseGeometry(geojson: unknown): AreaGeometry {
@@ -88,97 +76,16 @@ export function findDistrictAt(point: LngLat): District | null {
 }
 
 // ---------------------------------------------------------------------------
-// Parks
-// ---------------------------------------------------------------------------
-
-export function listParks(): Park[] {
-  parkCache ??= db
-    .prepare('SELECT id, name, geojson FROM parks')
-    .all()
-    .map((row) => ({
-      id: Number(row.id),
-      name: row.name === null ? null : String(row.name),
-      geometry: parseGeometry(row.geojson),
-    }));
-  return parkCache;
-}
-
-export function findParkAt(point: LngLat): Park | null {
-  return listParks().find((park) => pointInArea(point, park.geometry)) ?? null;
-}
-
-/** Abstand zum Rand einer Fläche, angenähert über den nächsten Eckpunkt; 0, wenn der Punkt darin liegt */
-export function distanceToAreaMeters(point: LngLat, area: AreaGeometry): number {
-  if (pointInArea(point, area)) return 0;
-  const rings = area.type === 'Polygon' ? area.coordinates : area.coordinates.flat();
-  let nearest = Infinity;
-  for (const ring of rings) {
-    for (const [lng, lat] of ring) nearest = Math.min(nearest, distanceMeters(point, { lng, lat }));
-  }
-  return nearest;
-}
-
-/** Nächstgelegener Park (der Park selbst, wenn der Punkt darin liegt); null ohne Parkdaten */
-export function findNearestPark(point: LngLat): Park | null {
-  let best: Park | null = null;
-  let bestDistance = Infinity;
-  for (const park of listParks()) {
-    const distance = distanceToAreaMeters(point, park.geometry);
-    if (distance < bestDistance) [best, bestDistance] = [park, distance];
-    if (distance === 0) break;
-  }
-  return best;
-}
-
-// ---------------------------------------------------------------------------
-// Haltestellen
-// ---------------------------------------------------------------------------
-
-const toStation = (row: Record<string, unknown>): Station => ({
-  id: Number(row.id),
-  externalId: row.external_id === null ? null : String(row.external_id),
-  name: String(row.name),
-  type: row.type === null ? null : String(row.type),
-  position: { lat: Number(row.lat), lng: Number(row.lng) },
-});
-
-/** Alle Haltestellen, optional nach Typ, z. B. für eine Auswahlliste im Frontend */
-export function listStations(type?: string): Station[] {
-  const rows =
-    type === undefined
-      ? db.prepare('SELECT * FROM stations ORDER BY name').all()
-      : db.prepare('SELECT * FROM stations WHERE type = ? ORDER BY name').all(type);
-  return rows.map(toStation);
-}
-
-export function getStation(id: number): Station | null {
-  const row = db.prepare('SELECT * FROM stations WHERE id = ?').get(id);
-  return row ? toStation(row) : null;
-}
-
-/** Haltestellen im Umkreis, nach Abstand sortiert */
-export function findStationsWithin(point: LngLat, radiusMeters: number, type?: string): Station[] {
-  const box = boundingBox(point, radiusMeters);
-  return db
-    .prepare('SELECT * FROM stations WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?')
-    .all(box.minLat, box.maxLat, box.minLng, box.maxLng)
-    .map(toStation)
-    .filter((station) => type === undefined || station.type === type)
-    .map((station) => ({ station, distance: distanceMeters(point, station.position) }))
-    .filter(({ distance }) => distance <= radiusMeters)
-    .sort((a, b) => a.distance - b.distance)
-    .map(({ station }) => station);
-}
-
-// ---------------------------------------------------------------------------
-// Sonstige POIs (Kirchen, Museen, Spielplätze, …)
+// POIs (Sehenswürdigkeiten, historische Orte, Schulen, Gastronomie)
 // ---------------------------------------------------------------------------
 
 const toPoi = (row: Record<string, unknown>): Poi => ({
   id: Number(row.id),
   source: String(row.source),
   category: String(row.category),
-  name: row.name === null ? null : String(row.name),
+  categoryGroup: String(row.category_group) as PoiGroup,
+  name: String(row.name),
+  brand: row.brand === null ? null : String(row.brand),
   tags: JSON.parse(String(row.tags)) as Record<string, string>,
   position: { lat: Number(row.lat), lng: Number(row.lng) },
 });
@@ -201,4 +108,37 @@ export function findPoisWithin(point: LngLat, radiusMeters: number, category: st
     .filter(({ distance }) => distance <= radiusMeters)
     .sort((a, b) => a.distance - b.distance)
     .map(({ poi }) => poi);
+}
+
+export function getPoi(id: number): Poi | null {
+  const row = db.prepare('SELECT * FROM pois WHERE id = ?').get(id);
+  return row ? toPoi(row) : null;
+}
+
+/** Escaped die Platzhalter von LIKE, damit „100%“ oder „_“ wörtlich gesucht werden */
+const likeEscape = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
+
+/** POIs, deren Name den Suchbegriff enthält; Treffer am Namensanfang zuerst, dann alphabetisch */
+export function searchPois(query: string, categoryGroup?: PoiGroup, limit = 20): Poi[] {
+  const escaped = likeEscape(query);
+  return db
+    .prepare(
+      `SELECT * FROM pois
+       WHERE name LIKE ? ESCAPE '\\' AND (? IS NULL OR category_group = ?)
+       ORDER BY name NOT LIKE ? ESCAPE '\\', name, id
+       LIMIT ?`,
+    )
+    .all(`%${escaped}%`, categoryGroup ?? null, categoryGroup ?? null, `${escaped}%`, limit)
+    .map(toPoi);
+}
+
+export function summarizePoi(poi: Poi): PoiSummary {
+  return {
+    id: poi.id,
+    name: poi.name,
+    category: poi.category,
+    categoryGroup: poi.categoryGroup,
+    street: poi.tags['addr:street'] ?? null,
+    position: poi.position,
+  };
 }
