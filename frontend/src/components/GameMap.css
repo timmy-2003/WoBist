@@ -1,0 +1,8 @@
+.map-roster-person { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.map-roster-person small { color: #869276; font-size: 9px; }
+.map-feedback { position: absolute; z-index: 9; top: 50%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: min(440px, calc(100% - 32px)); }
+.map-feedback > .status-message { padding: 18px 22px; border: 2px solid #fff; background: #fffffff5; box-shadow: 0 12px 40px #19374629; border-radius: 20px; }
+.map-feedback .status-message--error { background: #fff9f4f5; }
+.map-feedback strong { font-size: 13px; }
+.map-feedback p { margin: 8px 0 14px; color: #8d7a68; font-size: 12px; }
+.map-feedback button { padding: 10px 14px; border: 1px solid #c1e52b; border-radius: 11px; background: #d0ff20; color: #243425; font-size: 12px; box-shadow: 0 2px 0 #a6c525; }

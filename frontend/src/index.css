@@ -1,3 +1,5 @@
+/* Gemeinsame Farben und Eingabeelemente für alle Ansichten. */
+:root { --theme-ink: #172431; --theme-accent: #d0ff20; --theme-muted: #6b785e; --theme-border: #dfe5d6; }
 * {
   box-sizing: border-box;
 }
@@ -43,9 +45,142 @@ body,
   flex-direction: column;
 }
 
-.game-map {
+/* Vienna Isometric City Quest: map fills the viewport, controls float above it. */
+.app--playing { background: #e5ddcb; color: #172431; }
+.app--playing > .app-header { display: none; }
+.game-map-screen {
+  --map-accent: #d0ff20;
+  --map-ink: #172431;
+  position: relative;
   flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #e5ddcb;
 }
+.game-map { position: absolute; inset: 0; }
+.map-vignette { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 45%, #17344930 100%); }
+.map-hud { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: start; gap: 24px; padding: 22px 26px; pointer-events: none; }
+.map-hud button, .map-session { pointer-events: auto; }
+.map-icon-button, .map-players-button {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  height: 58px; min-width: 58px; padding: 14px; border: 2px solid #fff; border-radius: 18px;
+  color: var(--map-ink); background: linear-gradient(#fff, #f1f1ef);
+  box-shadow: 0 4px 0 #1224321c, 0 8px 24px #172c3930;
+  transition: background 150ms, transform 150ms;
+}
+.game-map-screen svg { width: 26px; height: 26px; flex-shrink: 0; }
+.map-icon-button:hover, .map-players-button:hover { background: #f0ffc1; transform: translateY(-1px); }
+.map-menu-button svg { width: 32px; height: 32px; }
+.map-session {
+  display: flex; align-items: center; justify-self: center; gap: 22px;
+  max-width: 760px; min-height: 94px; margin-top: -22px; overflow: hidden;
+  color: white; background: linear-gradient(120deg, #25313d, #182533);
+  border: 1px solid #ffffff70; border-top: 0; border-radius: 0 0 32px 32px;
+  box-shadow: 0 5px 24px #1a30442b;
+}
+.map-brand { display: flex; align-items: center; gap: 10px; align-self: stretch; padding: 16px 30px 16px 26px; color: #172431; background: linear-gradient(#fff, #edeeec); border-radius: 0 0 32px 0; white-space: nowrap; }
+.map-brand span { font-size: clamp(20px, 2.4vw, 32px); font-weight: 900; letter-spacing: -0.06em; }
+.map-brand svg { width: 36px; height: 42px; stroke-width: 3; }
+.map-session-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 0; }
+.map-session-info strong { overflow: hidden; max-width: 160px; white-space: nowrap; text-overflow: ellipsis; font-size: 19px; font-weight: 800; }
+.map-session-label { color: #bec8cf; font-size: 9px; font-weight: 800; letter-spacing: 0.13em; white-space: nowrap; }
+.map-live { display: flex; align-items: center; gap: 7px; padding: 8px 20px 8px 0; color: #d0ff20; font-size: 13px; font-weight: 750; }
+.map-live > span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.map-hud-actions { display: flex; gap: 14px; }
+.map-players-button { gap: 10px; padding-inline: 18px; font-size: 23px; font-weight: 850; }
+.map-tools { display: flex; flex-direction: column; gap: 12px; position: absolute; right: 26px; bottom: 196px; z-index: 4; }
+.map-tools .map-icon-button { position: relative; width: 58px; height: 58px; }
+.map-tools .is-active { background: #d0ff20; border-color: #e8ff98; }
+.map-tool-badge { position: absolute; right: 3px; bottom: 3px; padding: 1px 3px; border-radius: 4px; background: #172431; color: #fff; font-size: 8px; line-height: 1.2; }
+.map-place-pill { display: flex; align-items: center; gap: 10px; position: absolute; z-index: 4; left: 26px; bottom: 40px; padding: 14px 22px 14px 17px; border: 1px solid #ffffff45; border-radius: 40px; background: #172b3de8; color: #fff; box-shadow: 0 6px 24px #102f422b; font-size: 18px; font-weight: 800; }
+.map-place-pill svg { width: 25px; height: 29px; }
+.map-gesture-hint { position: absolute; z-index: 3; bottom: 44px; left: 50%; transform: translateX(-50%); margin: 0; padding: 7px 12px; border-radius: 20px; color: #21323f; background: #ffffffe0; font-size: 11px; white-space: nowrap; pointer-events: none; }
+.game-map-screen .maplibregl-ctrl-bottom-right { bottom: 60px; right: 16px; }
+.game-map-screen .maplibregl-ctrl-group { overflow: hidden; border: 2px solid white; border-radius: 18px; background: #fafbf8; box-shadow: 0 4px 0 #1224321c, 0 8px 24px #172c3930; }
+.game-map-screen .maplibregl-ctrl-group button { width: 54px; height: 54px; padding: 0; border-radius: 0; background-color: #fafbf8; }
+.game-map-screen .maplibregl-ctrl-group button:hover { background-color: #f0ffc1; }
+.game-map-screen .maplibregl-ctrl-group button + button { border-top: 1px solid #d5d9d7; }
+.game-map-screen .maplibregl-ctrl-icon { background-size: 32px; }
+.game-map-screen .maplibregl-ctrl-bottom-left { left: 20px; bottom: 4px; }
+.game-map-screen .maplibregl-ctrl-attrib { background: #fffffff0; color: #283c49; border-radius: 10px; font-size: 10px; box-shadow: 0 2px 6px #152b391c; }
+.game-map-screen .maplibregl-ctrl-attrib a { color: #283c49; }
+.game-map-screen button:focus-visible, .game-map-screen input:focus-visible, .game-map-screen .maplibregl-canvas:focus-visible { outline: 3px solid #90b200; outline-offset: 3px; }
+.game-map-screen .maplibregl-canvas:focus-visible { outline-offset: -3px; }
+.map-drawer { position: absolute; z-index: 8; right: 26px; top: 112px; width: 340px; max-width: calc(100% - 40px); max-height: calc(100% - 160px); padding: 22px; overflow-y: auto; border: 2px solid #fff; border-radius: 26px; color: #172431; background: #fffffff5; box-shadow: 0 14px 50px #122a4033, 0 4px 0 #fff8; }
+.map-drawer--menu { left: 26px; right: auto; }
+.map-drawer-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.map-eyebrow { color: #6d7765; font-size: 9px; font-weight: 850; letter-spacing: 0.15em; }
+.map-drawer h2 { margin: 5px 0 0; font-size: 21px; font-weight: 850; letter-spacing: -0.04em; }
+.map-drawer p { margin: 15px 0 20px; color: #68716f; font-size: 13px; line-height: 1.5; }
+.map-close-button { display: grid; place-items: center; width: 34px; height: 34px; padding: 7px; border-radius: 10px; background: #eef0ea; color: #172431; }
+.map-close-button svg { width: 18px; height: 18px; }
+.map-drawer-action { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 14px; border: 1px solid #e6e9df; border-radius: 14px; background: #f0f1ed; color: #172431; font-size: 13px; text-align: left; }
+.map-drawer-action > svg { width: 21px; height: 21px; }
+.map-drawer-action > svg:last-child:not(:first-child) { margin-left: auto; }
+.map-drawer-action--primary { background: #d0ff20; border-color: #c4ee18; box-shadow: 0 3px 0 #96b80e; }
+.map-drawer-action:hover { filter: brightness(0.97); }
+.map-perspective-choice { display: flex; gap: 5px; padding: 5px; border-radius: 15px; background: #edeFE8; }
+.map-perspective-choice button { flex: 1; padding: 11px 6px; border-radius: 11px; background: transparent; color: #5a6565; font-size: 12px; }
+.map-perspective-choice .is-selected { color: #172431; background: #d0ff20; box-shadow: 0 2px 4px #73800a20; }
+.map-setting { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 20px 0; border-bottom: 1px solid #e3e7dd; }
+.map-setting > span { display: flex; flex-direction: column; gap: 5px; }
+.map-setting strong { font-size: 12px; }
+.map-setting small { color: #788078; font-size: 10px; }
+.map-setting input { width: 19px; height: 19px; flex-shrink: 0; accent-color: #96bd08; cursor: pointer; }
+.map-roster { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.map-roster li { display: flex; align-items: center; gap: 12px; padding: 9px; border-radius: 14px; background: #f0f2e9; }
+.map-roster strong { overflow-wrap: anywhere; font-size: 14px; }
+.map-avatar { display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border: 2px solid #fff; border-radius: 12px; font-weight: 850; color: #354d31; background: #d9edab; }
+.map-avatar--1 { background: #f5d2b5; color: #804b2b; }
+.map-avatar--2 { background: #cde7ee; color: #365d72; }
+.map-avatar--3 { background: #e7d8f1; color: #6c4a83; }
+.map-you { margin-left: auto; padding: 4px 8px; border-radius: 8px; background: #d0ff20; font-size: 10px; font-weight: 800; }
+.game-map-message { position: absolute; z-index: 9; top: 50%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100% - 40px); padding: 16px 22px; border: 2px solid #fff; border-radius: 18px; background: #fffffff5; color: #263c43; box-shadow: 0 8px 32px #19374630; font-size: 13px; }
+.game-map-message--error { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.game-map-message button { padding: 9px 13px; border-radius: 10px; background: #d0ff20; color: #172431; font-size: 12px; }
+@media (max-width: 1000px) {
+  .map-hud { gap: 14px; }
+  .map-session { gap: 16px; }
+  .map-live { display: none; }
+  .map-session-info { padding-right: 22px; }
+  .map-gesture-hint { display: none; }
+}
+@media (max-width: 650px) {
+  .map-hud { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; padding: 14px; }
+  .map-icon-button, .map-players-button { height: 44px; min-width: 44px; padding: 9px; border-radius: 14px; }
+  .game-map-screen svg { width: 23px; height: 23px; }
+  .map-session { min-height: 72px; margin-top: -14px; border-radius: 0 0 24px 24px; }
+  .map-brand { padding: 12px 16px; gap: 7px; border-radius: 0; }
+  .map-brand span { font-size: 21px; }
+  .map-brand svg { width: 24px; height: 31px; }
+  .map-session-info { display: none; }
+  .map-hud-actions { gap: 8px; }
+  .map-players-button { gap: 5px; padding-inline: 10px; font-size: 17px; }
+  .map-players-button svg { width: 20px; }
+  .map-tools { right: 14px; bottom: 160px; gap: 10px; }
+  .map-tools .map-icon-button { width: 46px; height: 46px; }
+  .game-map-screen .maplibregl-ctrl-bottom-right { right: 4px; bottom: 42px; }
+  .game-map-screen .maplibregl-ctrl-group { border-radius: 14px; }
+  .game-map-screen .maplibregl-ctrl-group button { width: 42px; height: 46px; }
+  .game-map-screen .maplibregl-ctrl-bottom-left { left: 8px; bottom: 3px; }
+  .map-place-pill { bottom: 70px; left: 14px; padding: 11px 16px 11px 12px; gap: 7px; font-size: 14px; }
+  .map-place-pill svg { width: 20px; height: 24px; }
+  .map-drawer, .map-drawer--menu { top: 92px; left: 14px; right: auto; width: calc(100% - 28px); max-width: none; max-height: calc(100% - 160px); border-radius: 22px; padding: 20px; }
+}
+@media (max-width: 370px) {
+  .map-hud { gap: 7px; padding-inline: 10px; }
+  .map-brand { padding-inline: 10px; }
+  .map-brand span { font-size: 18px; }
+  .map-hud-actions { gap: 6px; }
+  .map-brand svg { display: none; }
+}
+@media (max-height: 520px) {
+  .map-tools { flex-direction: row; bottom: 176px; }
+  .map-gesture-hint { display: none; }
+  .map-drawer { top: 96px; max-height: calc(100% - 112px); }
+}
+@media (prefers-reduced-motion: reduce) { .game-map-screen button { transition: none; } }
 
 .map-controls {
   position: absolute;
@@ -100,8 +235,9 @@ body,
 select {
   padding: 0.6rem;
   border: 1px solid #ccc;
-  border-radius: 0.5rem;
-  background: #fff;
+  border-radius: 0.75rem;
+  background: #f8faf4;
+  color: var(--theme-ink);
   font: inherit;
 }
 
@@ -118,74 +254,6 @@ select {
 
 .answer-list .stale {
   color: #999;
-}
-
-.map-marker {
-  width: 1rem;
-  height: 1rem;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
-}
-
-.map-marker--own {
-  background: #1f6feb;
-}
-
-.map-marker--other {
-  background: #e8590c;
-}
-
-.map-marker--eliminated {
-  background: #adb5bd;
-}
-
-/* Tipps und Thermometer-Punkte kleiner, damit sie Spieler*innen nicht verdecken */
-.map-marker--guess-miss,
-.map-marker--guess-hit,
-.map-marker--thermometer,
-.map-marker--thermometer-closer {
-  width: 0.75rem;
-  height: 0.75rem;
-}
-
-.map-marker--guess-miss {
-  background: #b3261e;
-}
-
-.map-marker--guess-hit {
-  background: #7048e8;
-}
-
-.map-marker--thermometer {
-  background: #868e96;
-}
-
-.map-marker--thermometer-closer {
-  background: #f08c00;
-}
-
-.map-marker--faded {
-  opacity: 0.4;
-}
-
-/* Versteck als Quadrat, damit es nicht mit der eigenen Position verwechselt wird */
-.map-marker--hiding-spot {
-  border-radius: 0.2rem;
-  background: #2f9e44;
-}
-
-.map-marker-label {
-  position: absolute;
-  top: 1.1rem;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0.1rem 0.4rem;
-  border-radius: 0.25rem;
-  background: rgb(255 255 255 / 0.9);
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 /* Startbildschirm, Beitreten, Warteraum */
@@ -218,15 +286,15 @@ select {
 
 .error {
   margin: 0;
-  color: #b3261e;
+  color: #a2442a;
 }
 
 button {
   padding: 0.75rem 1rem;
   border: none;
   border-radius: 0.5rem;
-  background: #1f6feb;
-  color: #fff;
+  background: var(--theme-accent);
+  color: var(--theme-ink);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -291,3 +359,8 @@ input {
   flex-direction: column;
   gap: 0.75rem;
 }
+
+
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid #8da719; outline-offset: 3px; }
+button:disabled { filter: saturate(.55); }
+.error { padding: 12px 14px; border: 1px solid #efd6c7; border-radius: 12px; background: #fff3ec; line-height: 1.6; font-size: 12px; }

@@ -1,0 +1,10 @@
+.status-message { display: flex; align-items: flex-start; gap: 11px; padding: 14px 16px; border: 1px solid #dfe7d2; border-radius: 14px; background: #f3f7eb; color: #526444; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.status-message > div { min-width: 0; }
+.status-message-icon { display: grid; place-items: center; flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; background: #e2eccf; color: #556d37; font-size: 12px; font-weight: 850; line-height: 1; }
+.status-message--error { border-color: #efcfbf; background: #fff3ec; color: #9c462d; }
+.status-message--error .status-message-icon { background: #f9dccc; color: #9c462d; }
+.status-message--success { border-color: #cee58f; background: #f3ffdc; color: #456026; }
+.status-message--success .status-message-icon { background: #d3ef9b; color: #456026; }
+.status-message-spinner { border: 2px solid #d9e3cb; border-top-color: #829e25; background: transparent; animation: status-turn .8s linear infinite; }
+@keyframes status-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .status-message-spinner { animation: none; } }

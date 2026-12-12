@@ -114,6 +114,7 @@ export default function App() {
         onSetHidingSpot={setHidingSpot}
         onGuess={guess}
         onAsk={askQuestion}
+        onLeave={leaveLobby}
       />
     );
   } else if (session) {
@@ -133,10 +134,11 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={`app${session && (session.lobby.status === 'hiding' || session.lobby.status === 'seeking') ? ' app--playing' : ''}`}>
       <header className="app-header">
-        <h1>Wo (b)ist?</h1>
-        <span className="header-info">
+        <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>Wo (b)ist?</h1>
+        <span className={`header-info${connected ? "" : " header-info--offline"}`} role="status">
+          <span className="connection-dot" aria-hidden="true" />
           {session ? `${session.lobby.name} · ` : ''}
           {connected ? 'verbunden' : 'nicht verbunden'}
         </span>

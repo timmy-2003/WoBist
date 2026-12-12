@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type {
   Answer,
   GuessResult,
@@ -9,6 +9,8 @@ import type {
   QuestionType,
 } from '../../../shared/socket-events.ts';
 import { answerToMap, describeAnswer, questionTypes, questionUis, type PickRequest } from '../questions/index.ts';
+import './GameScreen.css';
+import StatusMessage from './StatusMessage.tsx';
 import GameMap, { type MapArea, type MapPoint } from './GameMap.tsx';
 
 /** Eigene Aktionen auf der Karte; Punkte für Fragen laufen über pickPoints() */
@@ -41,6 +43,7 @@ interface Message {
 }
 
 interface GameScreenProps {
+  onLeave: () => void;
   lobby: LobbyState;
   playerId: string;
   hidingSpot: LngLat | null;
@@ -60,6 +63,7 @@ function describeGuess(result: Extract<GuessResult, { ok: true }>): string {
 }
 
 export default function GameScreen({
+  onLeave,
   lobby,
   playerId,
   hidingSpot,
@@ -74,6 +78,10 @@ export default function GameScreen({
   const questionPickRef = useRef<QuestionPick | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
   const [asked, setAsked] = useState<AskedQuestion[]>([]);
+  const questionInFlight = useRef(false);
+  const nextQuestionNumber = useRef(1);
+  const [questionPending, setQuestionPending] = useState(false);
+  const [activeQuestion, setActiveQuestion] = useState<number | null>(null);
   const [questionFormOpen, setQuestionFormOpen] = useState(false);
   const [questionType, setQuestionType] = useState<QuestionType>(questionTypes[0]);
 
@@ -120,7 +128,7 @@ export default function GameScreen({
       });
       if (!hit) areas.push({ center: guess.position, radiusMeters: lobby.guessRadiusMeters, variant: 'miss' });
     });
-    for (const entry of asked) {
+    for (const entry of asked.filter((question) => question.number === activeQuestion)) {
       const layers = answerToMap(entry.answer, entry.number, isStale(entry));
       points.push(...(layers.points ?? []));
       areas.push(...(layers.areas ?? []));
@@ -130,23 +138,55 @@ export default function GameScreen({
     });
     return { points, areas };
     // isStale hängt nur von others.length ab
-  }, [lobby.players, lobby.guesses, lobby.guessRadiusMeters, playerId, hidingSpot, asked, questionPick, others.length]);
+  }, [lobby.players, lobby.guesses, lobby.guessRadiusMeters, playerId, hidingSpot, asked, activeQuestion, questionPick, others.length]);
 
   const showError = (error: string | null) => setMessage(error ? { text: error, isError: true } : null);
 
   const ask = async (question: Question) => {
-    const result = await onAsk(question);
-    if (!result.ok) {
-      showError(result.error);
-      return;
+    // Der Ref sperrt auch zwei Klicks vor dem nächsten React-Render.
+    if (questionInFlight.current) return;
+    questionInFlight.current = true;
+    setQuestionPending(true);
+    setMessage(null);
+    try {
+      const result = await onAsk(question);
+      if (!result.ok) {
+        showError(result.error);
+        return;
+      }
+      const entry: AskedQuestion = {
+        number: nextQuestionNumber.current++,
+        answer: result.answer,
+        hidingSpotCount: result.hidingSpotCount,
+      };
+      setAsked((current) => [entry, ...current]);
+      setActiveQuestion(entry.number);
+      setQuestionFormOpen(false);
+    } catch {
+      showError('Die Frage konnte nicht gesendet werden. Bitte versuche es erneut.');
+    } finally {
+      questionInFlight.current = false;
+      setQuestionPending(false);
     }
-    const entry: AskedQuestion = {
-      number: asked.length + 1,
-      answer: result.answer,
-      hidingSpotCount: result.hidingSpotCount,
-    };
-    setAsked((current) => [entry, ...current]);
-    setMessage({ text: describeAnswer(entry.answer, entry.number), isError: false });
+  };
+
+  const beginPositionMove = useCallback(() => {
+    questionPickRef.current?.resolve(null);
+    questionPickRef.current = null;
+    setQuestionPick(null);
+    setPickMode(null);
+    setMessage(null);
+  }, []);
+
+  const movePosition = async (position: LngLat): Promise<boolean> => {
+    try {
+      const error = await onSetPosition(position);
+      showError(error);
+      return error === null;
+    } catch {
+      showError('Die Position konnte nicht gespeichert werden. Bitte versuche es erneut.');
+      return false;
+    }
   };
 
   const handlePick = async (lngLat: LngLat) => {
@@ -188,8 +228,9 @@ export default function GameScreen({
   const pickButton = (mode: PickMode, label: string, disabled = false) => (
     <button
       type="button"
-      className={pickMode === mode ? '' : 'secondary'}
-      disabled={disabled}
+      className={pickMode === mode ? 'is-selected' : 'secondary'}
+      aria-pressed={pickMode === mode}
+      disabled={disabled || questionPending || questionPick !== null}
       onClick={() => togglePickMode(mode)}
     >
       {label}
@@ -203,12 +244,13 @@ export default function GameScreen({
     const waitingFor = lobby.players.filter((player) => !player.hasHidingSpot).map((player) => player.name);
     controls = (
       <>
-        <strong>Versteckphase</strong>
+        <div className="game-phase-heading"><span className="game-phase-icon" aria-hidden="true">⌂</span><div><span className="question-eyebrow">SCHRITT 1 VON 2</span><strong>Dein geheimer Ort</strong></div></div>
         <p className="map-controls-hint">
           {hidingSpot
             ? `Warte auf: ${waitingFor.join(', ')}`
             : 'Setze dein Versteck. Danach kannst du es nicht mehr ändern.'}
         </p>
+        <div className="game-ready-progress"><div><span>Verstecke gewählt</span><strong>{lobby.players.filter((player) => player.hasHidingSpot).length} / {lobby.players.length}</strong></div><progress aria-label="Gewählte Verstecke" value={lobby.players.filter((player) => player.hasHidingSpot).length} max={Math.max(1, lobby.players.length)} /></div>
         <div className="map-controls-buttons">
           {pickButton('hidingSpot', hidingSpot ? 'Versteck gesetzt' : 'Versteck setzen', hidingSpot !== null)}
           {pickButton('position', 'Position setzen')}
@@ -218,49 +260,59 @@ export default function GameScreen({
   } else if (me?.eliminated) {
     controls = (
       <>
-        <strong>Du bist ausgeschieden</strong>
-        <p className="map-controls-hint">Du kannst weiter zusehen, bis das Spiel vorbei ist.</p>
+        <div className="game-spectator-symbol" aria-hidden="true">◎</div>
+        <span className="question-eyebrow">WEITER MIT DABEI</span>
+        <strong>Du schaust jetzt zu.</strong>
+        <p className="map-controls-hint">Du bist ausgeschieden. Verfolge die Suche auf der Karte – in der nächsten Runde bist du wieder dabei.</p>
+        <StatusMessage>{others.length} {others.length === 1 ? 'Person ist' : 'Personen sind'} noch unentdeckt.</StatusMessage>
       </>
     );
   } else {
     controls = (
       <>
         <div className="map-controls-status">
-          <strong>Suchphase</strong>
+          <div className="game-phase-title"><span className="question-eyebrow">SCHRITT 2 VON 2</span><strong>Auf Spurensuche</strong></div>
           <span className="lives" aria-label={`${me?.lives ?? 0} Leben`}>
-            {'♥'.repeat(me?.lives ?? 0)}
+            {Array.from({ length: 3 }, (_, index) => <span key={index} aria-hidden="true" className={index < (me?.lives ?? 0) ? '' : 'life-empty'}>♥</span>)}
           </span>
         </div>
-        <p className="map-controls-hint">Noch versteckt: {others.map((player) => player.name).join(', ')}</p>
+        <div className="game-opponents"><span>Noch unentdeckt</span><ul>{others.map((player) => <li key={player.id}>{player.name}</li>)}</ul></div>
         <div className="map-controls-buttons">
           {pickButton('position', 'Position')}
           {pickButton('guess', 'Tipp abgeben')}
           <button
             type="button"
             className={questionFormOpen ? '' : 'secondary'}
-            onClick={() => setQuestionFormOpen((open) => !open)}
+            aria-expanded={questionFormOpen}
+            aria-controls="question-composer"
+            disabled={questionPending}
+            onClick={() => {
+              cancelQuestionPick();
+              setPickMode(null);
+              setQuestionFormOpen((open) => !open);
+            }}
           >
-            Frage
+            Frage stellen
           </button>
         </div>
-        {questionFormOpen && (
-          <div className="question-form">
-            <select
-              value={questionType}
-              onChange={(event) => {
-                cancelQuestionPick();
-                setQuestionType(event.target.value as QuestionType);
-              }}
-            >
-              {questionTypes.map((type) => (
-                <option key={type} value={type}>
-                  {questionUis[type].label}
-                </option>
-              ))}
-            </select>
-            {/* key: Formular-Zustand beim Wechsel des Fragentyps zurücksetzen */}
-            <QuestionForm key={questionType} onAsk={ask} pickPoints={pickPoints} />
-          </div>
+        {questionFormOpen && !questionPick && (
+          <section id="question-composer" className="question-composer" aria-label="Neue Frage">
+            <span className="question-eyebrow">GRENZE DIE SUCHE EIN</span>
+            <div className="question-type-tabs" aria-label="Fragentyp auswählen">
+              {questionTypes.map((type) => <button key={type} type="button"
+                aria-pressed={questionType === type} disabled={questionPending}
+                className={questionType === type ? 'is-selected' : ''}
+                onClick={() => { cancelQuestionPick(); setQuestionType(type); }}>
+                {questionUis[type].label.split(':')[0]}
+              </button>)}
+            </div>
+            <p className="question-prompt">{questionUis[questionType].label.split(':').slice(1).join(':').trim() || questionUis[questionType].label}</p>
+            <fieldset className="question-form" disabled={questionPending || questionPick !== null}>
+              <legend className="question-sr-only">Frage vorbereiten</legend>
+              <QuestionForm key={questionType} onAsk={ask} pickPoints={pickPoints} />
+            </fieldset>
+            {questionPending && <StatusMessage tone="loading">Frage wird ausgewertet …</StatusMessage>}
+          </section>
         )}
       </>
     );
@@ -270,21 +322,32 @@ export default function GameScreen({
 
   return (
     <div className="game">
-      <GameMap points={points} areas={areas} onPick={pickMode || questionPick ? handlePick : null} />
+      <GameMap lobby={lobby} playerId={playerId} onLeave={onLeave} onPositionMoveStart={beginPositionMove} onPositionMove={movePosition} points={points} areas={areas} onPick={pickMode || questionPick ? handlePick : null} />
 
-      <div className="map-controls">
+      <div className="map-controls game-action-panel" aria-label="Spielaktionen">
         {controls}
-        {pickHint && <p className="map-controls-hint">{pickHint}</p>}
-        {message && <p className={message.isError ? 'error' : 'map-controls-hint'}>{message.text}</p>}
-        {asked.length > 0 && (
-          <ul className="answer-list">
-            {asked.map((entry) => (
-              <li key={entry.number} className={isStale(entry) ? 'stale' : undefined}>
-                {describeAnswer(entry.answer, entry.number)}
-                {isStale(entry) && ' (vor einem Ausscheiden)'}
-              </li>
-            ))}
-          </ul>
+        {pickHint && pickMode !== 'position' && <div className="question-pick-guide" role="status"><strong>{questionPick ? `Punkt ${questionPick.picked.length + 1} von ${questionPick.requests.length}` : 'Auf der Karte auswählen'}</strong><p>{pickHint}</p><button type="button" className="secondary" onClick={() => { cancelQuestionPick(); setPickMode(null); }}>Auswahl abbrechen</button></div>}
+        {message && <StatusMessage tone={message.isError ? 'error' : 'success'}>{message.text}</StatusMessage>}
+        {asked[0] && (
+          <section className="question-result" aria-label="Neueste Antwort" aria-live="polite">
+            <div className="question-result-heading"><span className="question-eyebrow">NEUESTE ANTWORT</span><span className="question-number">#{asked[0].number}</span></div>
+            <p>{describeAnswer(asked[0].answer, asked[0].number).replace(/^#\d+\s*/, '')}</p>
+            {isStale(asked[0]) && <small className="question-stale">Vor einem Ausscheiden beantwortet – möglicherweise nicht mehr aktuell.</small>}
+            <button type="button" className="question-map-button" aria-pressed={activeQuestion === asked[0].number} onClick={() => setActiveQuestion((current) => current === asked[0].number ? null : asked[0].number)}>{activeQuestion === asked[0].number ? 'Kartendarstellung ausblenden' : 'Auf Karte zeigen'}</button>
+          </section>
+        )}
+        {asked.length > 1 && (
+          <details className="question-history">
+            <summary>Ältere Antworten <span>{asked.length - 1}</span></summary>
+            <p className="question-history-hint">Wähle eine Antwort, um ihren Hinweis auf der Karte zu sehen.</p>
+            <ol className="question-history-list">
+              {asked.slice(1).map((entry) => <li key={entry.number} className={isStale(entry) ? 'is-stale' : ''}>
+                <div><span className="question-number">#{entry.number}</span><strong>{questionUis[entry.answer.type].label.split(':')[0]}</strong>{isStale(entry) && <small>Veraltet</small>}</div>
+                <p>{describeAnswer(entry.answer, entry.number).replace(/^#\d+\s*/, '')}</p>
+                <button type="button" className="question-map-button" aria-pressed={activeQuestion === entry.number} onClick={() => setActiveQuestion((current) => current === entry.number ? null : entry.number)}>{activeQuestion === entry.number ? 'Kartendarstellung ausblenden' : 'Auf Karte zeigen'}</button>
+              </li>)}
+            </ol>
+          </details>
         )}
       </div>
     </div>
