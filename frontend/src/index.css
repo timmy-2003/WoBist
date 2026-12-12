@@ -104,7 +104,8 @@ body:has(.app--playing) { background: #e5ddcb; }
 .map-brand span { font-size: clamp(20px, 2.4vw, 32px); font-weight: 900; letter-spacing: -0.06em; }
 .map-brand svg { width: 36px; height: 42px; stroke-width: 3; }
 /* Leben in der Kopfzeile, auf allen Bildschirmgrößen sichtbar */
-.map-lives { display: flex; gap: 5px; padding: 12px 0; color: #ff4d4f; font-size: 28px; line-height: 1; }
+/* Rechts genug Abstand: Die Kopfzeile schneidet an ihren runden Ecken ab */
+.map-lives { display: flex; gap: 5px; padding: 12px 32px 12px 0; color: #ff4d4f; font-size: 28px; line-height: 1; }
 .map-lives .life-empty { color: #ffffff30; }
 .map-hud-actions { display: flex; gap: 14px; }
 .map-players-button { gap: 10px; padding-inline: 18px; font-size: 23px; font-weight: 850; }
@@ -150,7 +151,7 @@ body:has(.app--playing) { background: #e5ddcb; }
 @media (max-width: 1000px) {
   .map-hud { gap: 14px; }
   .map-session { gap: 16px; }
-  .map-lives { padding-right: 22px; }
+  .map-lives { padding-right: 28px; }
   .map-gesture-hint { display: none; }
 }
 @media (max-width: 650px) {
@@ -161,7 +162,7 @@ body:has(.app--playing) { background: #e5ddcb; }
   .map-brand { padding: 12px 16px; gap: 7px; border-radius: 0; }
   .map-brand span { font-size: 21px; }
   .map-brand svg { width: 24px; height: 31px; }
-  .map-lives { gap: 2px; padding: 0 14px 0 0; font-size: 19px; }
+  .map-lives { gap: 2px; padding: 0 20px 0 0; font-size: 19px; }
   .map-hud-actions { gap: 8px; }
   .map-players-button { gap: 5px; padding-inline: 10px; font-size: 17px; }
   .map-players-button svg { width: 20px; }

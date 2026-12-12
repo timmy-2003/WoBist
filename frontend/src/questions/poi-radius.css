@@ -17,7 +17,8 @@
   gap: 4px;
   max-height: 190px;
   margin: 0;
-  padding: 0;
+  /* Unten Luft, damit der letzte Treffer beim Scrollen nicht abgeschnitten wirkt */
+  padding: 0 2px 6px 0;
   overflow-y: auto;
   list-style: none;
 }
@@ -33,6 +34,8 @@
   border-radius: 10px;
   background: #fff;
   color: #243328;
+  /* Kein Schatten aus der allgemeinen Button-Regel des Fensters; der wird am Listenrand abgeschnitten */
+  box-shadow: none;
   text-align: left;
 }
 
