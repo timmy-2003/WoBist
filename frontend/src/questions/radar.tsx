@@ -9,15 +9,16 @@ function RadarForm({ onAsk }: QuestionFormProps) {
   const [radius, setRadius] = useState<RadarRadius>(1000);
   return (
     <>
-      <select value={radius} onChange={(event) => setRadius(Number(event.target.value) as RadarRadius)}>
+      <label htmlFor="radar-radius">Suchradius um deine Position</label>
+      <select id="radar-radius" value={radius} onChange={(event) => setRadius(Number(event.target.value) as RadarRadius)}>
         {RADAR_RADII.map((option) => (
           <option key={option} value={option}>
-            innerhalb von {formatDistance(option)} um meine Position
+            {formatDistance(option)}
           </option>
         ))}
       </select>
       <button type="button" onClick={() => void onAsk({ type: 'radar', radiusMeters: radius })}>
-        Fragen
+        Frage senden →
       </button>
     </>
   );

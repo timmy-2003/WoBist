@@ -1,3 +1,5 @@
+import './Lobby.css';
+import StatusMessage from './StatusMessage.tsx';
 import type { LobbySummary } from '../../../shared/socket-events.ts';
 import LobbyScene from './LobbyScene.tsx';
 
@@ -17,8 +19,8 @@ export default function LobbyList({ lobbies, connected, notice, onSelect }: Lobb
       </section>
       <section className="lobby-board" aria-labelledby="lobby-heading">
         <div className="lobby-section-heading"><div><span className="lobby-eyebrow">ZUSAMMEN AUF ENTDECKUNG</span><h2 id="lobby-heading">Wähle deine Lobby</h2></div><span className="lobby-count">{available} {available === 1 ? 'Lobby verfügbar' : 'Lobbies verfügbar'}</span></div>
-        {notice && <p className="notice" role="status">{notice}</p>}
-        {!connected && <p className="hint" role="status">Verbinde mit dem Server …</p>}
+        {notice && <StatusMessage>{notice}</StatusMessage>}
+        {!connected && <StatusMessage tone="loading">Verbindung wird hergestellt. Die Lobbies sind gleich für dich da.</StatusMessage>}
         <ul className="lobby-grid">
           {lobbies.map((lobby, index) => {
             const running = lobby.status !== 'waiting';
@@ -28,7 +30,7 @@ export default function LobbyList({ lobbies, connected, notice, onSelect }: Lobb
             </li>;
           })}
         </ul>
-        {connected && lobbies.length === 0 && <p className="hint">Aktuell sind keine Lobbies verfügbar.</p>}
+        {connected && lobbies.length === 0 && <StatusMessage>Gerade ist keine Lobby verfügbar. Sobald eine bereitsteht, erscheint sie hier automatisch.</StatusMessage>}
       </section>
       <p className="lobby-footer-note">Ein Versteck. Clevere Fragen. Ganz Wien als Spielfeld.</p>
     </main>

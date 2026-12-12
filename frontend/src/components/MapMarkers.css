@@ -1,0 +1,59 @@
+/* Zentrierte Abzeichen: MapLibre positioniert die Wurzel per transform. */
+.map-marker {
+  --marker-fill: #d0ff20;
+  --marker-ink: #243425;
+  width: 40px;
+  height: 40px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  color: var(--marker-ink);
+  background: var(--marker-fill);
+  box-shadow: 0 0 0 1px #263e4526, 0 4px 0 #192d3930, 0 7px 16px #172b4540;
+  font-family: inherit;
+  z-index: 3;
+}
+.map-marker-badge {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1;
+  user-select: none;
+}
+.map-marker--own { z-index: 5; box-shadow: 0 0 0 5px #d0ff2038, 0 0 0 1px #9fb82e, 0 5px 16px #172b4540; }
+.map-marker--other { --marker-fill: #f9d1ac; --marker-ink: #66472b; width: 36px; height: 36px; }
+.map-marker--eliminated { --marker-fill: #dce1dc; --marker-ink: #6a796f; width: 34px; height: 34px; }
+.map-marker--hiding-spot { --marker-fill: #203342; --marker-ink: #d0ff20; width: 36px; height: 36px; border-radius: 11px; z-index: 4; }
+.map-marker--hiding-spot .map-marker-badge { font-size: 27px; padding-bottom: 3px; }
+.map-marker--guess-hit, .map-marker--guess-miss { width: 28px; height: 28px; border-width: 2px; z-index: 1; }
+.map-marker--guess-hit { --marker-fill: #c9ef9a; --marker-ink: #3a5d20; }
+.map-marker--guess-miss { --marker-fill: #f4c8b7; --marker-ink: #8e402b; }
+.map-marker--thermometer, .map-marker--thermometer-closer { width: 34px; height: 34px; border-radius: 10px; z-index: 2; }
+.map-marker--thermometer { --marker-fill: #eef0e9; --marker-ink: #596752; }
+.map-marker--thermometer-closer { --marker-fill: #d0ff20; --marker-ink: #273824; }
+.map-marker--thermometer .map-marker-badge, .map-marker--thermometer-closer .map-marker-badge { font-size: 12px; }
+.map-marker--faded { opacity: .5; }
+.map-marker-label {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 9px;
+  border: 1px solid #e6e9df;
+  border-radius: 9px;
+  color: #23323a;
+  background: #fffffff5;
+  box-shadow: 0 3px 8px #18313c20;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.map-marker:hover { z-index: 6; }
+.map-marker:hover .map-marker-label { max-width: 240px; }

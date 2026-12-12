@@ -9,9 +9,12 @@ function ThermometerForm({ onAsk, pickPoints }: QuestionFormProps) {
     if (points) await onAsk({ type: 'thermometer', pointA: points[0], pointB: points[1] });
   };
   return (
+    <>
+    <p className="question-explanation">Wähle nacheinander zwei Punkte auf der Karte. Danach wird die Frage automatisch gesendet.</p>
     <button type="button" onClick={() => void ask()}>
       Punkte A und B wählen
     </button>
+    </>
   );
 }
 

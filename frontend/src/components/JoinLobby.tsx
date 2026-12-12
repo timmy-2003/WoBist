@@ -1,3 +1,5 @@
+import './Lobby.css';
+import StatusMessage from './StatusMessage.tsx';
 import { useState, type FormEvent } from 'react';
 import type { LobbySummary } from '../../../shared/socket-events.ts';
 import LobbyScene from './LobbyScene.tsx';
@@ -16,9 +18,12 @@ export default function JoinLobby({ lobby, onJoin, onBack }: JoinLobbyProps) {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (pending) return;
     setPending(true);
-    setError(await onJoin(playerName));
-    setPending(false);
+    setError(null);
+    try { setError(await onJoin(playerName)); }
+    catch { setError('Der Beitritt ist fehlgeschlagen. Bitte versuche es erneut.'); }
+    finally { setPending(false); }
   };
 
   return (
@@ -38,13 +43,14 @@ export default function JoinLobby({ lobby, onJoin, onBack }: JoinLobbyProps) {
           autoFocus
           autoComplete="nickname"
           placeholder="Wie sollen dich die anderen nennen?"
+          disabled={pending}
           required
         />
-        {error && <p className="error">{error}</p>}
+        {error && <StatusMessage tone="error">{error}</StatusMessage>}
         <button type="submit" disabled={pending || !playerName.trim()}>
           {pending ? 'Du trittst bei …' : 'Auf geht’s →'}
         </button>
-        <button type="button" className="secondary" onClick={onBack}>
+        <button type="button" className="secondary" disabled={pending} onClick={onBack}>
           Zurück
         </button>
       </form>

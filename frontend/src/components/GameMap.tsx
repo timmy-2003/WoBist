@@ -4,6 +4,9 @@ import { circlePolygon } from '../lib/geo.ts';
 import { AttributionControl, GeoJSONSource, Marker, type MapMouseEvent, Map as MapLibreMap, NavigationControl, setWorkerUrl, type LngLatLike } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { LngLat, LobbyState } from '../../../shared/socket-events.ts';
+import './MapMarkers.css';
+import './GameMap.css';
+import StatusMessage from './StatusMessage.tsx';
 import { gameMapStyle } from '../lib/map-style.ts';
 import { createParkTrees } from '../lib/park-trees.ts';
 
@@ -84,6 +87,18 @@ function createMarkerElement({ label, variant, faded }: MapPoint): HTMLElement {
   const element = document.createElement('div');
   element.className = `map-marker map-marker--${variant}${faded ? ' map-marker--faded' : ''}`;
 
+  element.setAttribute('role', 'img');
+  element.setAttribute('aria-label', label);
+  element.title = label;
+  const badge = document.createElement('span');
+  badge.className = 'map-marker-badge';
+  badge.setAttribute('aria-hidden', 'true');
+  const symbols: Partial<Record<PointVariant, string>> = {
+    'hiding-spot': '⌂', 'guess-hit': '✓', 'guess-miss': '×', eliminated: '×',
+  };
+  badge.textContent = symbols[variant] ?? (variant.startsWith('thermometer') ? label : label.slice(0, 1).toUpperCase());
+  element.append(badge);
+
   const text = document.createElement('span');
   text.className = 'map-marker-label';
   text.textContent = label;
@@ -99,11 +114,18 @@ interface GameMapProps {
   lobby: LobbyState;
   playerId: string;
   onLeave: () => void;
+  onPositionMoveStart: () => void;
+  onPositionMove: (position: LngLat) => Promise<boolean>;
 }
-export default function GameMap({ lobby, playerId, onLeave, points, areas, onPick }: GameMapProps) {
+export default function GameMap({ lobby, playerId, onLeave, points, areas, onPick, onPositionMoveStart, onPositionMove }: GameMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const areasRef = useRef(areas);
+  const markersRef = useRef(new Map<string, { marker: Marker; dragging: boolean; position: LngLat }>());
+  const positionMoveRef = useRef(onPositionMove);
+  const positionMoveStartRef = useRef(onPositionMoveStart);
+  positionMoveRef.current = onPositionMove;
+  positionMoveStartRef.current = onPositionMoveStart;
   const treesRef = useRef<ReturnType<typeof createParkTrees> | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [loading, setLoading] = useState(true);
@@ -165,6 +187,8 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
     const observer = new ResizeObserver(() => map.resize());
     observer.observe(containerRef.current);
     return () => {
+      for (const entry of markersRef.current.values()) entry.marker.remove();
+      markersRef.current.clear();
       treesRef.current?.dispose();
       treesRef.current = null;
       observer.disconnect();
@@ -208,15 +232,53 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
     };
   }, [onPick, loading, attempt]);
 
-  // Marker bei jeder Änderung neu aufbauen; bei wenigen Punkten reicht das
+  // Marker nach Schlüssel behalten, damit Updates anderer Spieler einen
+  // gerade gezogenen eigenen Marker nicht entfernen.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-
-    const markers = points.map((point) =>
-      new Marker({ element: createMarkerElement(point) }).setLngLat(point.position).addTo(map),
-    );
-    return () => markers.forEach((marker) => marker.remove());
+    const currentKeys = new Set(points.map((point) => point.key));
+    for (const [key, entry] of markersRef.current) {
+      if (!currentKeys.has(key)) { entry.marker.remove(); markersRef.current.delete(key); }
+    }
+    for (const point of points) {
+      let entry = markersRef.current.get(point.key);
+      const draggable = point.variant === 'own';
+      if (!entry) {
+        const element = createMarkerElement(point);
+        const marker = new Marker({ element, draggable }).setLngLat(point.position).addTo(map);
+        const created = { marker, dragging: false, position: point.position };
+        entry = created;
+        markersRef.current.set(point.key, created);
+        if (draggable) {
+          marker.on('dragstart', () => {
+            created.dragging = true;
+            element.style.cursor = 'grabbing';
+            positionMoveStartRef.current();
+          });
+          marker.on('dragend', async () => {
+            created.dragging = false;
+            element.style.cursor = 'grab';
+            const { lng, lat } = marker.getLngLat();
+            const saved = await positionMoveRef.current({ lng, lat });
+            if (!saved && markersRef.current.get(point.key) === created) marker.setLngLat(created.position);
+          });
+        }
+      }
+      entry.position = point.position;
+      if (!entry.dragging) {
+        entry.marker.setDraggable(draggable);
+        entry.marker.setLngLat(point.position);
+        const fresh = createMarkerElement(point);
+        const element = entry.marker.getElement();
+        const nativeClasses = Array.from(element.classList).filter((name) => name.startsWith('maplibregl-'));
+        element.className = [fresh.className, ...nativeClasses].join(' ');
+        element.replaceChildren(...Array.from(fresh.childNodes));
+        element.setAttribute('aria-label', point.label);
+        element.title = draggable ? `${point.label} · Zum Verschieben ziehen` : point.label;
+        if (draggable) element.style.cursor = 'grab';
+      }
+    }
   }, [points, loading, attempt]);
 
 
@@ -241,7 +303,7 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
         <button className="map-icon-button map-menu-button" onClick={() => togglePanel('menu')} aria-label="Spielmenü öffnen" aria-expanded={panel === 'menu'} aria-controls="map-drawer"><Icon name="menu" /></button>
         <div className="map-session">
           <div className="map-brand"><Icon name="pin" /><span>Wo (b)ist?</span></div>
-          <div className="map-session-info"><span className="map-session-label">DEIN STADTSPIEL</span><strong>{lobby.name}</strong></div>
+          <div className="map-session-info"><span className="map-session-label">{lobby.status === 'hiding' ? 'VERSTECKPHASE' : 'SUCHE LÄUFT'}</span><strong>{lobby.name}</strong></div>
           <span className="map-live"><span />Live</span>
         </div>
         <div className="map-hud-actions">
@@ -260,7 +322,7 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
           </>}
           {panel === 'players' && <>
             <p>{lobby.players.length} {lobby.players.length === 1 ? 'Person ist' : 'Personen sind'} in dieser Lobby.</p>
-            <ul className="map-roster">{lobby.players.map((player, index) => <li key={player.id}><span className={`map-avatar map-avatar--${index % 4}`}>{player.name.slice(0, 1).toUpperCase()}</span><strong>{player.name}</strong>{player.id === playerId && <span className="map-you">Du</span>}</li>)}</ul>
+            <ul className="map-roster">{lobby.players.map((player, index) => <li key={player.id}><span className={`map-avatar map-avatar--${index % 4}`}>{player.name.slice(0, 1).toUpperCase()}</span><div className="map-roster-person"><strong>{player.name}</strong><small>{player.eliminated ? 'Ausgeschieden' : lobby.status === 'hiding' ? player.hasHidingSpot ? 'Versteck gewählt' : 'Wählt ein Versteck' : `${player.lives} Leben`}</small></div>{player.id === playerId && <span className="map-you">Du</span>}</li>)}</ul>
           </>}
           {panel === 'settings' && <>
             <p>Gestalte die Ansicht so, wie du Wien erkunden möchtest.</p>
@@ -277,8 +339,8 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
       </div>
       <div className="map-place-pill"><Icon name="pin" /><span>Wien</span></div>
       <p className="map-gesture-hint">Drehen & neigen mit Rechtsklick + Ziehen</p>
-      {loading && <div className="game-map-message" role="status">Dein Stadtplan wird geladen …</div>}
-      {loadError && <div className="game-map-message game-map-message--error" role="alert"><span>Kartendaten konnten nicht vollständig geladen werden.</span><button onClick={() => setAttempt((current) => current + 1)}>Erneut laden</button></div>}
+      {loading && <div className="map-feedback"><StatusMessage tone="loading">Dein Stadtplan wird geladen …</StatusMessage></div>}
+      {loadError && <div className="map-feedback"><StatusMessage tone="error"><strong>Die Karte konnte nicht vollständig geladen werden.</strong><p>Prüfe deine Verbindung und lade die Karte erneut.</p><button onClick={() => setAttempt((current) => current + 1)}>Erneut laden</button></StatusMessage></div>}
     </section>
   );
 }

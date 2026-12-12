@@ -1,3 +1,5 @@
+import './Lobby.css';
+import StatusMessage from './StatusMessage.tsx';
 import { useState } from 'react';
 import type { LobbyState } from '../../../shared/socket-events.ts';
 import LobbyScene from './LobbyScene.tsx';
@@ -15,9 +17,12 @@ export default function WaitingRoom({ lobby, playerId, onStart, onLeave }: Waiti
   const [pending, setPending] = useState(false);
 
   const handleStart = async () => {
+    if (pending) return;
     setPending(true);
-    setError(await onStart());
-    setPending(false);
+    setError(null);
+    try { setError(await onStart()); }
+    catch { setError('Das Spiel konnte nicht gestartet werden. Bitte versuche es erneut.'); }
+    finally { setPending(false); }
   };
 
   return (
@@ -38,11 +43,11 @@ export default function WaitingRoom({ lobby, playerId, onStart, onLeave }: Waiti
         ))}
       </ul>
 
-      {error && <p className="error">{error}</p>}
+      {error && <StatusMessage tone="error">{error}</StatusMessage>}
       <button type="button" disabled={pending} onClick={handleStart}>
         {pending ? 'Spiel startet …' : '▶ Spiel starten'}
       </button>
-      <button type="button" className="secondary" onClick={onLeave}>
+      <button type="button" className="secondary" disabled={pending} onClick={onLeave}>
         Lobby verlassen
       </button>
       </section>
