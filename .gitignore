@@ -21,3 +21,4 @@ data/raw/*
 # Lokale SQLite-Datenbank
 database/*.db
 database/*.db-*
+/docs/superpowers

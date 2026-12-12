@@ -56,20 +56,32 @@ sich in den Karteneinstellungen ein- und ausschalten.
 
 Geodaten mit Overpass: https://overpass-turbo.eu/
 
-```
-[out:json][timeout:60];
-area["name"="Wien"]["boundary"="administrative"]["admin_level"~"4|8"]->.wien;
-(
-  // Sehenswürdigkeiten & historische Orte
-  nwr["tourism"~"^(attraction|museum|viewpoint)$"](area.wien);
-  nwr["historic"~"^(monument|castle|palace|ruins|archaeological_site)$"](area.wien);
+Die Query liegt in `data/overpass/wien-pois.overpassql` und lädt benannte Sehenswürdigkeiten, historische Orte, Gastronomie und Schulen in Wien:
 
-  node["railway"~"^(station)$"](area.wien);
+```
+[out:json][timeout:180];
+area["ISO3166-2"="AT-9"]["boundary"="administrative"]->.wien;
+(
+  // Sehenswürdigkeiten
+  nwr["tourism"~"^(attraction|museum|viewpoint)$"]["name"](area.wien);
+
+  // Historische Orte
+  nwr["historic"~"^(monument|castle|palace|ruins|archaeological_site)$"]["name"](area.wien);
+
+  // Gastronomie
+  nwr["amenity"~"^(restaurant|fast_food|cafe|bar|pub|biergarten|food_court|ice_cream)$"]["name"](area.wien);
+
+  // Schulen
+  nwr["amenity"="school"]["name"](area.wien);
 );
 out center;
 ```
 
-Die Daten aus Overpass müssen …
+Die Daten aus Overpass landen in der Tabelle `pois`:
+
+1. `npm run fetch:pois -w backend` fragt die Overpass-API ab und schreibt das Ergebnis nach `database/seeds/osm-pois.json`.
+2. Die Datei committen.
+3. Das Backend lädt sie beim nächsten Start automatisch (nur wenn sich die Datei geändert hat, siehe `database/README.md`).
 
 ## Projektstruktur
 
@@ -142,17 +154,17 @@ Die App ist danach unter http://localhost:8080 erreichbar. nginx liefert das Fro
 
 ## Fragentypen
 
-| Datenquelle | Datensatz | Frage | Art | MVP |
-|---|---|---|---|---|
-| Open Data Wien | Bezirksgrenzen | Ist ein Versteck im Bezirk X? | absolut | ★ |
-| Open Data Wien | Bezirksgrenzen | Liegt ein Versteck im selben Bezirk wie meins? | relativ | ★ |
-| Open Data Wien | Parkanlagen | Ist ein nächster Park eines Verstecks derselbe wie meiner? | relativ | ★ |
-| Open Data Wien | Parkanlagen | Liegt ein Versteck in einem Park? | absolut | |
-| Open Data Wien | Spielplätze, Hundezonen, WCs | Gibt es in 300 m um dein Versteck einen Spielplatz? | absolut | |
-| Open Data Wien | Gewässer | Liegt dein Versteck nördlich der Donau? | absolut | |
-| Open Data Wien | Baumkataster | Stehen in 100 m um dein Versteck mehr als 50 Bäume? | absolut | |
-| Wiener Linien | Haltestellen | Liegt in 200 m um dich die Station X? | absolut | ★ |
-| Mobilitätsdaten Österreich | GTFS-Fahrpläne | Liegt in 500 m um dich eine S-Bahn-/ÖBB-Station? | absolut | |
-| OpenStreetMap | Kirchen, Supermärkte, Museen, Würstelstände | Ist im Umkreis von X Metern die Kirche/Supermarkt/Museum/Würstelstand X? | absolut | |
-| – (nur Koordinaten) | – | Bist du innerhalb von 500 m / 1 / 2 / 5 km von mir? (Radar) | relativ | ★ |
-| – (nur Koordinaten) | – | Ist dein Versteck näher an Punkt A oder B? (Thermometer) | absolut | ★ |
+| Datenquelle                | Datensatz                                   | Frage                                                                    | Art     | MVP |
+| -------------------------- | ------------------------------------------- | ------------------------------------------------------------------------ | ------- | --- |
+| Open Data Wien             | Bezirksgrenzen                              | Ist ein Versteck im Bezirk X?                                            | absolut | ★   |
+| Open Data Wien             | Bezirksgrenzen                              | Liegt ein Versteck im selben Bezirk wie meins?                           | relativ | ★   |
+| Open Data Wien             | Parkanlagen                                 | Ist ein nächster Park eines Verstecks derselbe wie meiner?               | relativ | ★   |
+| Open Data Wien             | Parkanlagen                                 | Liegt ein Versteck in einem Park?                                        | absolut |     |
+| Open Data Wien             | Spielplätze, Hundezonen, WCs                | Gibt es in 300 m um dein Versteck einen Spielplatz?                      | absolut |     |
+| Open Data Wien             | Gewässer                                    | Liegt dein Versteck nördlich der Donau?                                  | absolut |     |
+| Open Data Wien             | Baumkataster                                | Stehen in 100 m um dein Versteck mehr als 50 Bäume?                      | absolut |     |
+| Wiener Linien              | Haltestellen                                | Liegt in 200 m um dich die Station X?                                    | absolut | ★   |
+| Mobilitätsdaten Österreich | GTFS-Fahrpläne                              | Liegt in 500 m um dich eine S-Bahn-/ÖBB-Station?                         | absolut |     |
+| OpenStreetMap              | Kirchen, Supermärkte, Museen, Würstelstände | Ist im Umkreis von X Metern die Kirche/Supermarkt/Museum/Würstelstand X? | absolut |     |
+| – (nur Koordinaten)        | –                                           | Bist du innerhalb von 500 m / 1 / 2 / 5 km von mir? (Radar)              | relativ | ★   |
+| – (nur Koordinaten)        | –                                           | Ist dein Versteck näher an Punkt A oder B? (Thermometer)                 | absolut | ★   |
