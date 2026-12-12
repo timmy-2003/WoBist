@@ -13,6 +13,7 @@
     "dev:frontend": "npm run dev -w frontend",
     "build": "npm run build -w frontend",
     "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test -w backend",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down"
   },

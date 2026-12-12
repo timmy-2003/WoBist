@@ -281,6 +281,11 @@ input {
   background: #f3f3f3;
 }
 
+.player-list li.player--eliminated {
+  color: #868e96;
+  text-decoration: line-through;
+}
+
 .join-form {
   display: flex;
   flex-direction: column;

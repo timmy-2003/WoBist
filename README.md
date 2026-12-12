@@ -72,22 +72,28 @@ Die Daten aus Overpass müssen …
 WoBist/
 ├── frontend/            React + Vite + MapLibre GL JS
 │   ├── src/
-│   │   ├── components/  Ansichten (LobbyList, JoinLobby, WaitingRoom, GameMap)
+│   │   ├── components/  Ansichten (LobbyList, JoinLobby, WaitingRoom, GameScreen, RoundResult)
+│   │   ├── questions/   Oberfläche pro Fragentyp (Formular, Antworttext, Karte)
 │   │   └── lib/         Hilfsmodule (z. B. Socket.IO-Client)
 │   └── nginx.conf       Webserver + Proxy zum Backend (Deployment)
 ├── backend/             Node.js + Express + Socket.IO
-│   └── src/
-│       ├── routes/      REST-Endpunkte unter /api
-│       ├── socket/      Echtzeit-Events (Lobby, Spielverlauf)
-│       ├── lobby/       Lobbies und Spieler*innen (vorerst im Arbeitsspeicher)
-│       └── questions/   Logik zur Beantwortung der Fragentypen
-├── shared/              Typen, die Frontend und Backend teilen (Socket-Events)
+│   ├── src/
+│   │   ├── routes/      REST-Endpunkte unter /api
+│   │   ├── socket/      Echtzeit-Events, eine Datei pro Bereich (Lobby, Spiel, Fragen)
+│   │   ├── lobby/       Lobbies, Phasen, Verstecke, Tipps (vorerst im Arbeitsspeicher)
+│   │   ├── game/        Spiel-Ereignisse für Punkte, Statistik usw.
+│   │   ├── questions/   ein Handler pro Fragentyp
+│   │   └── geodata/     Lesezugriff auf Bezirke, Parks, Haltestellen, POIs
+│   └── test/            Tests mit node:test
+├── shared/              Typen, die Frontend und Backend teilen (Socket-Events, Fragen)
 ├── database/            SQLite
 │   ├── migrations/      SQL-Schema (läuft beim Backend-Start)
 │   └── seeds/           Test- und Geodaten-Importe
 ├── data/
 │   ├── overpass/        Overpass-Queries
 │   └── raw/             heruntergeladene Rohdaten (nicht im Git)
+├── docs/agents/         Aufgabenverteilung für parallel arbeitende Agents
+├── sessions/            Protokolle der Arbeitssessions (Verlauf, Entscheidungen)
 └── docker-compose.yml   Deployment (Frontend + Backend)
 ```
 
@@ -99,7 +105,10 @@ Voraussetzung: Node.js ≥ 24
 npm install          # installiert Frontend und Backend (npm Workspaces)
 npm run dev          # startet Backend (:3000) und Frontend (:5173)
 npm run typecheck    # TypeScript-Prüfung für beide Workspaces
+npm test             # Backend-Tests (Spiellogik, Fragen, Geodaten, Socket-Ebene)
 ```
+
+Hinweise für Claude Code und andere Agents (Regeln, Erweiterungspunkte) stehen in `CLAUDE.md`.
 
 Das Backend legt die SQLite-Datei `database/wobist.db` beim ersten Start an und führt die Migrationen aus. Das Frontend leitet `/api` und `/socket.io` an das Backend weiter. Der Status ist unter http://localhost:5173/api/health abrufbar.
 
