@@ -1,12 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { RadarRadius } from '../../../shared/socket-events.ts';
 import { formatDistance } from '../lib/geo.ts';
 import type { QuestionFormProps, QuestionUi } from './types.ts';
 
 const RADAR_RADII: RadarRadius[] = [250, 500, 1000];
 
-function RadarForm({ onAsk }: QuestionFormProps) {
+function RadarForm({ onAsk, onPreview, position }: QuestionFormProps) {
   const [radius, setRadius] = useState<RadarRadius>(500);
+  useEffect(() => {
+    onPreview(position ? { areas: [{ center: position, radiusMeters: radius, variant: 'preview' }] } : null);
+  }, [position, radius, onPreview]);
+  useEffect(() => () => onPreview(null), [onPreview]);
+
   return (
     <>
       <label htmlFor="radar-radius">Suchradius um deine Position</label>
@@ -17,7 +22,8 @@ function RadarForm({ onAsk }: QuestionFormProps) {
           </option>
         ))}
       </select>
-      <button type="button" onClick={() => void onAsk({ type: 'radar', radiusMeters: radius })}>
+      <p className="question-explanation">Der Kreis zeigt deinen Suchbereich um den eigenen Marker. Ziehe ihn, um die Suchposition zu ändern.</p>
+      <button type="button" disabled={!position} onClick={() => void onAsk({ type: 'radar', radiusMeters: radius })}>
         Frage senden →
       </button>
     </>

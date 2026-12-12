@@ -11,6 +11,8 @@ export interface PickRequest {
 }
 
 export interface QuestionFormProps {
+  /** Aktuelle Suchposition, z. B. als Mittelpunkt der Radarvorschau */
+  position?: LngLat | null;
   /** Schickt die Frage an den Server; Antwort und Fehler zeigt GameScreen an */
   onAsk: (question: Question) => Promise<void>;
   /** Lässt nacheinander Punkte auf der Karte wählen; null, wenn abgebrochen */

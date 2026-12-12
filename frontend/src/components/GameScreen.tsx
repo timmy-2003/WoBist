@@ -291,7 +291,9 @@ export default function GameScreen({
       setNow(askedAt);
       setAsked((current) => [entry, ...current]);
       setActiveQuestion(entry.number);
-      setPanel(null);
+      if (question.type !== 'thermometer') {
+        setPanel((current) => current === question.type ? null : current);
+      }
       setShowLatest(true);
     } catch {
       showError('Die Frage konnte nicht gesendet werden. Bitte versuche es erneut.');
@@ -301,7 +303,33 @@ export default function GameScreen({
     }
   };
 
+  // Der Ablauf gehört zum Werkzeug, nicht zum während der Auswahl ausgeblendeten Formular.
+  const thermometerActions = useRef({ ask, pickPoints });
+  thermometerActions.current = { ask, pickPoints };
+  useEffect(() => {
+    if (panel !== 'thermometer' || !canSearch) return;
+    let active = true;
+    const run = async () => {
+      while (active) {
+        const picked = await thermometerActions.current.pickPoints([
+          { label: 'A', hint: 'Tippe auf die Karte für Punkt A.' },
+          { label: 'B', hint: 'Tippe auf die Karte für Punkt B.' },
+        ]);
+        if (!active || !picked) return;
+        await thermometerActions.current.ask({ type: 'thermometer', pointA: picked[0], pointB: picked[1] });
+      }
+    };
+    void run();
+    return () => {
+      active = false;
+      questionPickRef.current?.resolve(null);
+      questionPickRef.current = null;
+      setQuestionPick(null);
+    };
+  }, [panel, canSearch]);
+
   const beginPointMove = useCallback(() => {
+    setPanel((current) => current === 'thermometer' ? null : current);
     questionPickRef.current?.resolve(null);
     questionPickRef.current = null;
     setQuestionPick(null);
@@ -401,7 +429,7 @@ export default function GameScreen({
     guide = (
       <Guide
         title={`Punkt ${questionPick.picked.length + 1} von ${questionPick.requests.length}`}
-        actions={<button type="button" className="secondary" onClick={cancelQuestionPick}>Abbrechen</button>}
+        actions={<button type="button" className="secondary" onClick={() => { cancelQuestionPick(); setPanel(null); }}>Abbrechen</button>}
       >
         {questionPick.requests[questionPick.picked.length].hint}
       </Guide>
@@ -466,6 +494,8 @@ export default function GameScreen({
     </>
   );
 
+  // Das letzte Ergebnis bleibt unten sichtbar, während das nächste Paar gewählt wird.
+  const showThermometerAnswer = panel === 'thermometer' && showLatest && latest?.answer.type === 'thermometer';
   let sheetContent: ReactNode = null;
   if (panel === 'history') {
     sheetContent = (
@@ -478,6 +508,12 @@ export default function GameScreen({
         </ol>
       </section>
     );
+  } else if (showThermometerAnswer) {
+    sheetContent = (
+      <section className="question-result" aria-label="Neueste Antwort" aria-live="polite">
+        {answerItem(latest)}
+      </section>
+    );
   } else if (panel) {
     const QuestionForm = questionUis[panel].Form;
     sheetContent = (
@@ -486,7 +522,7 @@ export default function GameScreen({
         <p className="question-prompt">{questionPrompt(panel) || questionUis[panel].label}</p>
         <fieldset className="question-form" disabled={questionPending || questionPick !== null}>
           <legend className="question-sr-only">Frage vorbereiten</legend>
-          <QuestionForm key={panel} onAsk={ask} pickPoints={pickPoints} onPreview={setQuestionPreview} />
+          <QuestionForm key={panel} onAsk={ask} pickPoints={pickPoints} onPreview={setQuestionPreview} position={me?.position} />
         </fieldset>
         {questionPending && <StatusMessage tone="loading">Frage wird ausgewertet …</StatusMessage>}
       </section>
@@ -499,8 +535,9 @@ export default function GameScreen({
     );
   }
 
-  // Während einer Punktauswahl ist das Formular zu, damit die Karte frei ist
-  const sheetVisible = (sheetContent !== null && !questionPick) || message !== null;
+  // Formulare während der Punktauswahl ausblenden; die Thermometer-Antwort bleibt unten.
+  const showSheetContent = !questionPick || showThermometerAnswer;
+  const sheetVisible = (sheetContent !== null && showSheetContent) || message !== null;
 
   return (
     <div className="game">
@@ -522,7 +559,7 @@ export default function GameScreen({
         <div className="game-sheet">
           <button type="button" className="game-sheet-close" aria-label="Schließen" onClick={closeSheet}>×</button>
           {message && <StatusMessage tone={message.tone}>{message.text}</StatusMessage>}
-          {!questionPick && sheetContent}
+          {showSheetContent && sheetContent}
         </div>
       )}
 

@@ -1,21 +1,7 @@
-import type { QuestionFormProps, QuestionUi } from './types.ts';
+import type { QuestionUi } from './types.ts';
 
-function ThermometerForm({ onAsk, pickPoints }: QuestionFormProps) {
-  const ask = async () => {
-    const points = await pickPoints([
-      { label: 'A', hint: 'Tippe auf die Karte für Punkt A.' },
-      { label: 'B', hint: 'Tippe auf die Karte für Punkt B.' },
-    ]);
-    if (points) await onAsk({ type: 'thermometer', pointA: points[0], pointB: points[1] });
-  };
-  return (
-    <>
-    <p className="question-explanation">Wähle nacheinander zwei Punkte auf der Karte. Danach wird die Frage automatisch gesendet.</p>
-    <button type="button" onClick={() => void ask()}>
-      Punkte A und B wählen
-    </button>
-    </>
-  );
+function ThermometerForm() {
+  return <p className="question-explanation">Wähle A und B direkt auf der Karte. Nach jeder Antwort kannst du das nächste Paar wählen. Mit Abbrechen beendest du die Auswahl.</p>;
 }
 
 export const thermometerUi: QuestionUi<'thermometer'> = {
