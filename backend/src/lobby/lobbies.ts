@@ -1,4 +1,4 @@
-import type { LobbyState, LobbySummary, Player } from '../../../shared/socket-events.ts';
+import type { LngLat, LobbyState, LobbySummary, Player } from '../../../shared/socket-events.ts';
 
 // Lobbies liegen vorerst nur im Arbeitsspeicher und sind nach einem Neustart leer.
 
@@ -13,6 +13,9 @@ const lobbies = new Map<string, LobbyState>(
     return [id, { id, name, status: 'waiting', players: [] }];
   }),
 );
+
+// Verstecke getrennt vom LobbyState, denn der geht an alle Spieler*innen. Schlüssel ist die Spieler-ID.
+const hidingSpots = new Map<string, LngLat>();
 
 function getLobby(lobbyId: string): LobbyState {
   const lobby = lobbies.get(lobbyId);
@@ -42,7 +45,7 @@ export function joinLobby(lobbyId: string, playerId: string, rawName: unknown): 
     throw new LobbyError('Dieser Name ist in der Lobby schon vergeben.');
   }
 
-  const player: Player = { id: playerId, name };
+  const player: Player = { id: playerId, name, position: null };
   lobby.players.push(player);
   return lobby;
 }
@@ -50,6 +53,7 @@ export function joinLobby(lobbyId: string, playerId: string, rawName: unknown): 
 export function leaveLobby(lobbyId: string, playerId: string): LobbyState {
   const lobby = getLobby(lobbyId);
   lobby.players = lobby.players.filter((player) => player.id !== playerId);
+  hidingSpots.delete(playerId);
 
   // Sind alle weg, steht die Lobby wieder für eine neue Runde bereit
   if (lobby.players.length === 0) lobby.status = 'waiting';
@@ -62,4 +66,39 @@ export function startGame(lobbyId: string): LobbyState {
 
   lobby.status = 'running';
   return lobby;
+}
+
+function getPlayerInRunningGame(lobby: LobbyState, playerId: string): Player {
+  if (lobby.status !== 'running') throw new LobbyError('Das Spiel hat noch nicht begonnen.');
+
+  const player = lobby.players.find((candidate) => candidate.id === playerId);
+  if (!player) throw new LobbyError('Du bist nicht in dieser Lobby.');
+  return player;
+}
+
+function parseLngLat(raw: unknown): LngLat {
+  const { lng, lat } = (raw ?? {}) as Record<string, unknown>;
+  const valid =
+    typeof lng === 'number' &&
+    typeof lat === 'number' &&
+    Number.isFinite(lng) &&
+    Number.isFinite(lat) &&
+    Math.abs(lng) <= 180 &&
+    Math.abs(lat) <= 90;
+
+  if (!valid) throw new LobbyError('Ungültige Koordinaten.');
+  return { lng, lat };
+}
+
+export function setPosition(lobbyId: string, playerId: string, rawPosition: unknown): LobbyState {
+  const lobby = getLobby(lobbyId);
+  getPlayerInRunningGame(lobby, playerId).position = parseLngLat(rawPosition);
+  return lobby;
+}
+
+export function setHidingSpot(lobbyId: string, playerId: string, rawHidingSpot: unknown): void {
+  getPlayerInRunningGame(getLobby(lobbyId), playerId);
+  // Gesperrt, sonst könnte man das Versteck nach einer Frage einfach verschieben
+  if (hidingSpots.has(playerId)) throw new LobbyError('Dein Versteck ist bereits gesetzt.');
+  hidingSpots.set(playerId, parseLngLat(rawHidingSpot));
 }

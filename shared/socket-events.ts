@@ -3,9 +3,16 @@
 
 export type LobbyStatus = 'waiting' | 'running';
 
+export interface LngLat {
+  lng: number;
+  lat: number;
+}
+
 export interface Player {
   id: string;
   name: string;
+  /** Aktuelle Position, sehen alle in der Lobby. Das Versteck steht bewusst nicht hier. */
+  position: LngLat | null;
 }
 
 export interface LobbySummary {
@@ -37,4 +44,8 @@ export interface ClientToServerEvents {
   'lobby:join': (payload: { lobbyId: string; playerName: string }, ack: (result: JoinResult) => void) => void;
   'lobby:leave': () => void;
   'game:start': (ack: (result: AckResult) => void) => void;
+  /** Aktuelle Position setzen; der Server schickt danach `lobby:update` an alle */
+  'player:setPosition': (position: LngLat, ack: (result: AckResult) => void) => void;
+  /** Versteck setzen; bleibt auf dem Server und wird an niemanden weitergegeben */
+  'player:setHidingSpot': (hidingSpot: LngLat, ack: (result: AckResult) => void) => void;
 }
