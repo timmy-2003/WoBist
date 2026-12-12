@@ -14,9 +14,10 @@ const GROUP_LABELS: Record<PoiGroup | 'all', string> = {
   historic: 'Historische Orte',
   school: 'Schulen',
   food: 'Gastronomie',
+  transport: 'Haltestellen',
 };
 
-// Kategorien aus backend/src/seeds/osm-pois.ts
+// Kategorien aus backend/src/seeds/osm-pois.ts und wiener-linien-stations.ts
 const CATEGORY_LABELS: Record<string, string> = {
   attraction: 'Attraktion',
   museum: 'Museum',
@@ -35,11 +36,29 @@ const CATEGORY_LABELS: Record<string, string> = {
   biergarten: 'Biergarten',
   food_court: 'Food Court',
   ice_cream: 'Eis',
+  subway: 'U-Bahn',
+  tram: 'Straßenbahn',
+  bus: 'Bus',
+  night_bus: 'Nachtbus',
+  demand_bus: 'Rufbus',
 };
 
-/** Kategorie und Straße, damit man gleichnamige Orte unterscheiden kann */
+const MAX_LINES_SHOWN = 5;
+
+/** U-Bahn zuerst, Nachtlinien zuletzt; sonst bleibt die Reihenfolge aus den Daten */
+const lineRank = (line: string) => (/^U\d/.test(line) ? 0 : /^N\d/.test(line) ? 2 : 1);
+
+/** Linien einer Haltestelle, bei großen Knoten gekürzt, z. B. „U1, U2, U4, 1, 2 …“ */
+function formatLines(lines: string[]): string | null {
+  if (lines.length === 0) return null;
+  const sorted = [...lines].sort((a, b) => lineRank(a) - lineRank(b));
+  const shown = sorted.slice(0, MAX_LINES_SHOWN).join(', ');
+  return lines.length > MAX_LINES_SHOWN ? `${shown} …` : shown;
+}
+
+/** Kategorie und Straße bzw. Linien, damit man gleichnamige Orte unterscheiden kann */
 const poiDetails = (poi: PoiSummary) =>
-  [CATEGORY_LABELS[poi.category] ?? poi.category, poi.street].filter(Boolean).join(' · ');
+  [CATEGORY_LABELS[poi.category] ?? poi.category, poi.street, formatLines(poi.lines)].filter(Boolean).join(' · ');
 
 type SearchState =
   | { status: 'idle' }
@@ -160,7 +179,8 @@ export const poiRadiusUi: QuestionUi<'poiRadius'> = {
   label: 'Ort: Ist ein Versteck in der Nähe eines Ortes?',
   Form: PoiRadiusForm,
   describe: (answer, number) => {
-    const place = answer.poi.street ? `${answer.poi.name} (${answer.poi.street})` : answer.poi.name;
+    const detail = answer.poi.street ?? formatLines(answer.poi.lines);
+    const place = detail ? `${answer.poi.name} (${detail})` : answer.poi.name;
     const result = answer.within ? 'Ein Versteck ist' : 'Kein Versteck ist';
     return `#${number} Ort: ${result} innerhalb von ${formatDistance(answer.radiusMeters)} um ${place}.`;
   },

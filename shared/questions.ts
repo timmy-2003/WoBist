@@ -49,8 +49,8 @@ export interface ThermometerAnswer {
 // Ort im Umkreis (POI aus der Datenbank)
 // ---------------------------------------------------------------------------
 
-/** Gruppen der POIs in der Datenbank, siehe backend/src/seeds/osm-pois.ts */
-export type PoiGroup = 'sight' | 'historic' | 'school' | 'food';
+/** Gruppen der POIs in der Datenbank: OSM (backend/src/seeds/osm-pois.ts) und Haltestellen (wiener-linien-stations.ts) */
+export type PoiGroup = 'sight' | 'historic' | 'school' | 'food' | 'transport';
 
 /** Ein POI, wie ihn Suche und Antworten ans Frontend schicken */
 export interface PoiSummary {
@@ -59,8 +59,10 @@ export interface PoiSummary {
   /** z. B. 'museum', 'cafe', 'school' */
   category: string;
   categoryGroup: PoiGroup;
-  /** Aus OSM `addr:street`, unterscheidet gleichnamige Orte; fehlt bei etwa einem Drittel */
+  /** Aus OSM `addr:street`, unterscheidet gleichnamige Orte; fehlt bei etwa einem Drittel und bei Haltestellen */
   street: string | null;
+  /** Linien einer Haltestelle, z. B. ['U1', 'U3', '1A']; leer bei allen anderen Orten */
+  lines: string[];
   position: LngLat;
 }
 
