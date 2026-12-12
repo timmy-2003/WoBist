@@ -1,19 +1,11 @@
-import { guess, restartGame, setHidingSpot, setPosition, startGame } from '../lobby/lobbies.ts';
+import { guess, setHidingSpot, setPosition, startGame } from '../lobby/lobbies.ts';
 import { type HandlerContext, respond } from './context.ts';
 
-/** Spielablauf: Start, Neustart, Position, Versteck, Tipps */
+/** Spielablauf: Start, Position, Versteck, Tipps. Nach Spielende ist die Lobby von selbst wieder im Warteraum. */
 export function registerGameHandlers({ socket, playerId, requireLobbyId, emitLobby, broadcastLobbies }: HandlerContext): void {
   socket.on('game:start', (ack) =>
     respond(ack, () => {
       emitLobby(startGame(requireLobbyId()));
-      broadcastLobbies();
-      return {};
-    }),
-  );
-
-  socket.on('game:restart', (ack) =>
-    respond(ack, () => {
-      emitLobby(restartGame(requireLobbyId()));
       broadcastLobbies();
       return {};
     }),

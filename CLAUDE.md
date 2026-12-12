@@ -27,18 +27,20 @@ backend/src/
   questions/              ein Handler pro Fragentyp, Registry in index.ts
   geodata/index.ts        Lesezugriff auf Bezirke und POIs (Umkreis, Suche, einzelner POI)
   geo.ts                  Abstand (Haversine), Punkt-in-Fläche
-  socket/                 context.ts (Helfer), lobby.ts, game.ts, questions.ts, index.ts (Registrierung)
+  socket/                 context.ts (Helfer), sessions.ts (Spieler-ID aus Token, Wiederverbinden), lobby.ts, game.ts, questions.ts, index.ts (Registrierung)
   routes/                 REST unter /api (health, pois: Suche für Fragen mit Ortsauswahl)
 backend/test/             *.test.ts, setup.ts setzt DATABASE_PATH=:memory:
 frontend/src/
-  App.tsx                 Ansicht ergibt sich aus dem Zustand (kein Router)
+  App.tsx                 React Router: / (Lobbies), /lobby/:id/beitreten, /lobby/:id (Warteraum, Spiel, Ergebnis)
   components/             LobbyList → JoinLobby → WaitingRoom → GameScreen → RoundResult
   questions/              ein UI-Modul pro Fragentyp, Registry in index.ts
   lib/                    socket.ts, geo.ts (Kreise auf der Karte)
 database/migrations/      NNN_name.sql, laufen beim Backend-Start
 ```
 
-Spielphasen: `waiting → hiding → seeking → finished → (game:restart) → waiting`.
+Spielphasen: `waiting → hiding → seeking → waiting`. Bei Spielende geht das Ergebnis als `game:finished` (Status `finished`) an die Lobby, die Lobby selbst ist sofort wieder `waiting` und offen.
+
+Neuladen: Jeder Browser-Tab hat ein geheimes Token (`sessionStorage`, `frontend/src/lib/socket.ts`); der Server macht daraus immer dieselbe Spieler-ID. Bei Verbindungsabbruch bleibt man `RECONNECT_GRACE_SECONDS` (Standard 120) in der Lobby; `session:resume` liefert danach Lobby und eigenes Versteck.
 
 ## Erweiterungspunkte (statt bestehende Dateien umzubauen)
 
@@ -46,7 +48,7 @@ Spielphasen: `waiting → hiding → seeking → finished → (game:restart) →
 - **Geodaten in Fragen:** nur über `backend/src/geodata/index.ts`, kein SQL in Fragen. Neue Lesefunktionen dort ergänzen.
 - **Auf den Spielverlauf reagieren** (Punkte, Statistik, Persistenz): `gameEvents.on(…)` aus `backend/src/game/events.ts`, nicht `lobbies.ts` ändern.
 - **Neue Socket-Events:** Typ in `shared/socket-events.ts` am Ende von `ClientToServerEvents`/`ServerToClientEvents`; Handler in eigener Datei `backend/src/socket/<bereich>.ts` mit `register…Handlers(context)` und `respond(ack, () => …)`, eine Zeile in `socket/index.ts`.
-- **Spieler-ID:** nur über `context.playerId` (`playerIdOf()` in `socket/context.ts`), nie `socket.id` direkt.
+- **Spieler-ID:** nur über `context.playerId` (`playerIdOf()` in `socket/context.ts`), nie `socket.id` direkt. Das Token aus dem Handshake nie weitergeben, nur die Spieler-ID.
 - **Neue REST-Endpunkte:** eigene Datei in `backend/src/routes/`, eine Zeile in `routes/index.ts`.
 - **CSS:** Neue Komponenten bekommen eine eigene CSS-Datei daneben (`Leaderboard.css`, per `import './Leaderboard.css'`). `index.css` nur für Globales.
 
@@ -56,7 +58,7 @@ Spielphasen: `waiting → hiding → seeking → finished → (game:restart) →
 - **shared/** enthält nur Typen und wird nur mit `import type` importiert.
 - **Fehler für Nutzer*innen** als `LobbyError` werfen; `respond()` gibt die Meldung per Acknowledgement zurück. Andere Fehler werden geloggt und als „Unbekannter Fehler“ gemeldet.
 - **Eingaben vom Client sind ungeprüft:** Koordinaten mit `parseLngLat()`, Fragen im jeweiligen Handler validieren.
-- **Verstecke verlassen den Server nie** (nur `hasHidingSpot`). Fragen und Antworten gehen nur an die fragende Person.
+- **Verstecke verlassen den Server nie** (nur `hasHidingSpot`), außer das eigene an die Person selbst (`session:resume`). Fragen und Antworten gehen nur an die fragende Person.
 - **Schema-Änderungen** als neue Migration, bestehende Dateien nie ändern. Nummern sind pro Aufgabe reserviert (siehe `docs/agents/README.md`), damit parallele Branches nicht kollidieren.
 - **MapLibre 6:** kein Default-Export (`import { Map as MapLibreMap } from 'maplibre-gl'`); `setWorkerUrl()` in `GameMap.tsx` nicht entfernen, sonst bleibt die Karte grau.
 - **Neue Abhängigkeiten** nur, wenn nötig, und im PR nennen (`package-lock.json` ist ein Konfliktherd). Geometrie bisher ohne Turf.js (`geo.ts`).

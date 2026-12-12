@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   Answer,
   GuessResult,
@@ -55,6 +55,25 @@ interface GameScreenProps {
   onAsk: (question: Question) => Promise<QuestionResult>;
 }
 
+const ASKED_KEY_PREFIX = 'wobist:asked:';
+
+/** Antworten dieser Runde aus dem sessionStorage, damit sie ein Neuladen überstehen */
+function loadAsked(storageKey: string): AskedQuestion[] {
+  try {
+    return JSON.parse(sessionStorage.getItem(storageKey) ?? '[]') as AskedQuestion[];
+  } catch {
+    return [];
+  }
+}
+
+function saveAsked(storageKey: string, asked: AskedQuestion[]): void {
+  // Nur die aktuelle Runde behalten
+  for (const key of Object.keys(sessionStorage)) {
+    if (key.startsWith(ASKED_KEY_PREFIX) && key !== storageKey) sessionStorage.removeItem(key);
+  }
+  sessionStorage.setItem(storageKey, JSON.stringify(asked));
+}
+
 function describeGuess(result: Extract<GuessResult, { ok: true }>): string {
   if (result.foundPlayerNames.length > 0) {
     return `Treffer! Du hast ${result.foundPlayerNames.join(', ')} gefunden. Deine Leben sind wieder voll.`;
@@ -78,15 +97,18 @@ export default function GameScreen({
   // Die Auswahl wird asynchron fortgesetzt; der Ref hält immer den aktuellen Stand
   const questionPickRef = useRef<QuestionPick | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
-  const [asked, setAsked] = useState<AskedQuestion[]>([]);
+  const askedStorageKey = `${ASKED_KEY_PREFIX}${lobby.id}:${lobby.round}`;
+  const [asked, setAsked] = useState<AskedQuestion[]>(() => loadAsked(askedStorageKey));
   const questionInFlight = useRef(false);
-  const nextQuestionNumber = useRef(1);
+  const nextQuestionNumber = useRef(Math.max(0, ...asked.map((entry) => entry.number)) + 1);
   const [questionPending, setQuestionPending] = useState(false);
   const [activeQuestion, setActiveQuestion] = useState<number | null>(null);
   const [questionFormOpen, setQuestionFormOpen] = useState(false);
   const [questionType, setQuestionType] = useState<QuestionType>(questionTypes[0]);
   // Vorschau des offenen Formulars, z. B. der gewählte Ort vor dem Fragen
   const [questionPreview, setQuestionPreview] = useState<AnswerMapLayers | null>(null);
+
+  useEffect(() => saveAsked(askedStorageKey, asked), [askedStorageKey, asked]);
 
   const me = lobby.players.find((player) => player.id === playerId);
   // Nur die erste Position wird per Tipp gesetzt, danach wird der eigene Marker gezogen

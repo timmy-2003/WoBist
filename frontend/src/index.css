@@ -37,6 +37,24 @@ body,
   font-size: 1.25rem;
 }
 
+/* Hinweis, solange die Verbindung weg ist; die Sitzung bleibt, socket.io verbindet selbst neu */
+.connection-lost {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 50;
+  transform: translateX(-50%);
+  max-width: calc(100% - 28px);
+  padding: 10px 16px;
+  border: 1px solid #efcfbf;
+  border-radius: 14px;
+  background: #fff3ec;
+  color: #9c462d;
+  box-shadow: 0 6px 20px #19374629;
+  font-size: 13px;
+  font-weight: 700;
+}
+
 /* Spiel: Karte mit Bedienleiste darüber */
 
 .game {

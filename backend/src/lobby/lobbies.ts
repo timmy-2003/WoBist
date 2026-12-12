@@ -24,6 +24,7 @@ const lobbies = new Map<string, LobbyState>(
         guesses: [],
         guessRadiusMeters: config.guessRadiusMeters,
         winnerName: null,
+        round: 0,
       },
     ];
   }),
@@ -66,7 +67,24 @@ export function parseLngLat(raw: unknown): LngLat {
   return { lng, lat };
 }
 
-/** Wechselt in die nächste Phase, sobald deren Bedingung erfüllt ist */
+/** Zurück in den Warteraum: gleiche Spieler*innen, Verstecke, Positionen, Leben und Tipps zurückgesetzt */
+function resetRound(lobby: LobbyState): void {
+  for (const player of lobby.players) {
+    hidingSpots.delete(player.id);
+    player.position = null;
+    player.hasHidingSpot = false;
+    player.lives = MAX_LIVES;
+    player.eliminated = false;
+  }
+  lobby.status = 'waiting';
+  lobby.guesses = [];
+  lobby.winnerName = null;
+}
+
+/**
+ * Wechselt in die nächste Phase, sobald deren Bedingung erfüllt ist. Bei Spielende geht das Ergebnis
+ * als Kopie über `game:finished` hinaus, und die Lobby ist sofort wieder im Warteraum und offen für neue Leute.
+ */
 function advancePhase(lobby: LobbyState): void {
   if (lobby.status === 'hiding' && lobby.players.every((player) => player.hasHidingSpot)) {
     lobby.status = 'seeking';
@@ -74,9 +92,14 @@ function advancePhase(lobby: LobbyState): void {
   if (lobby.status === 'seeking') {
     const remaining = lobby.players.filter((player) => !player.eliminated);
     if (remaining.length <= 1) {
-      lobby.status = 'finished';
-      lobby.winnerName = remaining[0]?.name ?? null;
-      gameEvents.emit('game:finished', { lobbyId: lobby.id, winnerId: remaining[0]?.id ?? null, players: lobby.players });
+      const result: LobbyState = structuredClone({ ...lobby, status: 'finished', winnerName: remaining[0]?.name ?? null });
+      gameEvents.emit('game:finished', {
+        lobbyId: lobby.id,
+        winnerId: remaining[0]?.id ?? null,
+        players: result.players,
+        result,
+      });
+      resetRound(lobby);
     }
   }
 }
@@ -121,9 +144,7 @@ export function leaveLobby(lobbyId: string, playerId: string): LobbyState {
 
   if (lobby.players.length === 0) {
     // Sind alle weg, steht die Lobby wieder für eine neue Runde bereit
-    lobby.status = 'waiting';
-    lobby.guesses = [];
-    lobby.winnerName = null;
+    resetRound(lobby);
   } else {
     // Wer geht, kann die letzte fehlende Person beim Verstecken oder der letzte Gegner gewesen sein
     advancePhase(lobby);
@@ -136,26 +157,19 @@ export function startGame(lobbyId: string): LobbyState {
   if (lobby.status !== 'waiting') throw new LobbyError('Das Spiel läuft bereits.');
 
   lobby.status = 'hiding';
+  lobby.round += 1;
   gameEvents.emit('game:started', { lobbyId: lobby.id, players: lobby.players });
   return lobby;
 }
 
-/** Nach Spielende zurück in den Warteraum: gleiche Spieler*innen, Verstecke, Positionen, Leben und Tipps zurückgesetzt */
-export function restartGame(lobbyId: string): LobbyState {
-  const lobby = getLobby(lobbyId);
-  requireStatus(lobby, 'finished');
+/** Lobby, in der die Person gerade ist; null, wenn in keiner */
+export function findLobbyOfPlayer(playerId: string): LobbyState | null {
+  return [...lobbies.values()].find((lobby) => lobby.players.some((player) => player.id === playerId)) ?? null;
+}
 
-  for (const player of lobby.players) {
-    hidingSpots.delete(player.id);
-    player.position = null;
-    player.hasHidingSpot = false;
-    player.lives = MAX_LIVES;
-    player.eliminated = false;
-  }
-  lobby.status = 'waiting';
-  lobby.guesses = [];
-  lobby.winnerName = null;
-  return lobby;
+/** Das eigene Versteck, nur für die Person selbst (z. B. nach einem Neuladen) */
+export function getHidingSpot(playerId: string): LngLat | null {
+  return hidingSpots.get(playerId) ?? null;
 }
 
 export function setPosition(lobbyId: string, playerId: string, rawPosition: unknown): LobbyState {

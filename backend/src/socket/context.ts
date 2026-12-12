@@ -4,13 +4,15 @@ import { listLobbies, LobbyError } from '../lobby/lobbies.ts';
 
 export interface SocketData {
   lobbyId?: string;
+  /** Gesetzt beim Verbinden aus dem Token im Handshake, siehe sessions.ts */
+  playerId: string;
 }
 
 /**
- * Spieler-ID dieser Verbindung. Derzeit die Socket-ID, nach einem Neuladen also eine neue.
- * Wiederverbinden oder Accounts ändern nur diese Stelle, z. B. auf eine ID aus dem Handshake.
+ * Spieler-ID dieser Verbindung. Bleibt pro Browser-Tab gleich, auch nach einem Neuladen (sessions.ts).
+ * Accounts ändern nur diese Stelle bzw. die Zuordnung in sessions.ts.
  */
-export const playerIdOf = (socket: GameSocket): string => socket.id;
+export const playerIdOf = (socket: GameSocket): string => socket.data.playerId;
 
 export type GameServer = Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
 export type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;

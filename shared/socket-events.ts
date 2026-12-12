@@ -9,7 +9,8 @@ import type { Answer, Question } from './questions.ts';
 export type * from './questions.ts';
 
 /**
- * waiting: Warteraum · hiding: alle setzen ihr Versteck · seeking: Fragen und Tipps · finished: Sieger*in steht fest
+ * waiting: Warteraum · hiding: alle setzen ihr Versteck · seeking: Fragen und Tipps.
+ * finished hat nur das Rundenergebnis (`game:finished`); die Lobby selbst ist danach sofort wieder `waiting`.
  */
 export type LobbyStatus = 'waiting' | 'hiding' | 'seeking' | 'finished';
 
@@ -54,11 +55,24 @@ export interface LobbyState {
   /** So nah muss ein Tipp an einem Versteck liegen, damit er trifft */
   guessRadiusMeters: number;
   winnerName: string | null;
+  /** Zählt bei jedem Spielstart hoch; unterscheidet Runden, z. B. für im Browser gemerkte Antworten */
+  round: number;
+}
+
+/** Was eine Person nach dem Neuladen braucht, um weiterzuspielen */
+export interface PlayerSession {
+  lobby: LobbyState;
+  playerId: string;
+  /** Das eigene Versteck; geht nur an die Person selbst */
+  hidingSpot: LngLat | null;
 }
 
 export type AckResult = { ok: true } | { ok: false; error: string };
 
 export type JoinResult = { ok: true; lobby: LobbyState; playerId: string } | { ok: false; error: string };
+
+/** session: null, wenn die Person in keiner Lobby (mehr) ist */
+export type ResumeResult = { ok: true; session: PlayerSession | null } | { ok: false; error: string };
 
 export type GuessResult = { ok: true; foundPlayerNames: string[]; lives: number } | { ok: false; error: string };
 
@@ -72,6 +86,8 @@ export interface ServerToClientEvents {
   'lobbies:update': (lobbies: LobbySummary[]) => void;
   /** Detailzustand einer Lobby, an alle Spieler*innen in dieser Lobby */
   'lobby:update': (lobby: LobbyState) => void;
+  /** Rundenergebnis an alle in der Lobby; die Lobby ist danach schon wieder im Warteraum */
+  'game:finished': (result: LobbyState) => void;
 }
 
 export interface ClientToServerEvents {
@@ -79,8 +95,6 @@ export interface ClientToServerEvents {
   'lobby:leave': () => void;
   /** Warteraum → Versteckphase */
   'game:start': (ack: (result: AckResult) => void) => void;
-  /** Nach Spielende zurück in den Warteraum, gleiche Spieler*innen, alles zurückgesetzt */
-  'game:restart': (ack: (result: AckResult) => void) => void;
   /** Aktuelle Position setzen; der Server schickt danach `lobby:update` an alle */
   'player:setPosition': (position: LngLat, ack: (result: AckResult) => void) => void;
   /** Versteck setzen, nur einmal; die Koordinaten bleiben auf dem Server */
@@ -88,4 +102,6 @@ export interface ClientToServerEvents {
   'game:guess': (position: LngLat, ack: (result: GuessResult) => void) => void;
   /** Die Antwort geht nur an die fragende Person */
   'question:ask': (question: Question, ack: (result: QuestionResult) => void) => void;
+  /** Nach dem Verbinden: eigene Sitzung abholen, z. B. nach einem Neuladen der Seite */
+  'session:resume': (ack: (result: ResumeResult) => void) => void;
 }

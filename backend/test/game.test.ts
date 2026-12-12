@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { gameEvents } from '../src/game/events.ts';
+import { gameEvents, type GameEventMap } from '../src/game/events.ts';
 import {
   guess,
   joinLobby,
   leaveLobby,
-  restartGame,
   setHidingSpot,
   setPosition,
   startGame,
@@ -17,9 +16,9 @@ const STEPHANSDOM = { lng: 16.3725, lat: 48.2085 };
 const RIESENRAD = { lng: 16.3958, lat: 48.2166 };
 const SCHOENBRUNN = { lng: 16.3122, lat: 48.1849 };
 
-test('ganze Runde: verstecken, fragen, tippen, gewinnen, neu starten', (t) => {
+test('ganze Runde: verstecken, fragen, tippen, gewinnen, Lobby wieder offen', (t) => {
   t.after(() => ['a', 'b', 'c'].forEach((id) => leaveLobby(LOBBY, id)));
-  const finished: unknown[] = [];
+  const finished: GameEventMap['game:finished'][0][] = [];
   gameEvents.on('game:finished', (event) => finished.push(event));
 
   joinLobby(LOBBY, 'a', 'Anna');
@@ -54,12 +53,21 @@ test('ganze Runde: verstecken, fragen, tippen, gewinnen, neu starten', (t) => {
   assert.equal(hit.lives, 3);
 
   const end = guess(LOBBY, 'a', SCHOENBRUNN);
-  assert.equal(end.lobby.status, 'finished');
-  assert.equal(end.lobby.winnerName, 'Anna');
   assert.equal(finished.length, 1);
+  const { result } = finished[0];
+  assert.equal(result.status, 'finished');
+  assert.equal(result.winnerName, 'Anna');
+  assert.equal(result.guesses.length, 3, 'das Ergebnis behält die Tipps der Runde');
+  assert.ok(result.players.find((p) => p.name === 'Cleo')?.eliminated);
 
-  const restarted = restartGame(LOBBY);
-  assert.equal(restarted.status, 'waiting');
-  assert.ok(restarted.players.every((p) => !p.eliminated && !p.hasHidingSpot && p.lives === 3 && !p.position));
-  assert.equal(restarted.guesses.length, 0);
+  // Die Lobby ist sofort wieder im Warteraum: gleiche Leute, alles zurückgesetzt, offen für neue
+  const lobbyAfter = end.lobby;
+  assert.equal(lobbyAfter.status, 'waiting');
+  assert.equal(lobbyAfter.round, 1);
+  assert.equal(lobbyAfter.players.length, 3);
+  assert.ok(lobbyAfter.players.every((p) => !p.eliminated && !p.hasHidingSpot && p.lives === 3 && !p.position));
+  assert.equal(lobbyAfter.guesses.length, 0);
+  assert.equal(lobbyAfter.winnerName, null);
+  joinLobby(LOBBY, 'd', 'Dora');
+  leaveLobby(LOBBY, 'd');
 });
