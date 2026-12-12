@@ -11,6 +11,7 @@ RUN npm ci -w backend --omit=dev
 COPY shared shared
 COPY backend/src backend/src
 COPY database/migrations database/migrations
+COPY database/seeds database/seeds
 
 # Verzeichnis für die SQLite-Datei; das Volume übernimmt beim ersten Mount den Owner
 RUN mkdir /data && chown node:node /data
