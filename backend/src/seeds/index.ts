@@ -3,12 +3,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { loadOsmPois } from './osm-pois.ts';
 import type { OverpassResponse } from './overpass.ts';
+import { loadWienerLinienStations } from './wiener-linien-stations.ts';
 
 const SEEDS_DIR = new URL('../../../database/seeds/', import.meta.url);
 
 export type Seed = { file: string; load: (db: DatabaseSync, content: string) => void };
 
-// Weitere Datenquellen (Haltestellen, Bezirke, Parks) hier als Eintrag ergänzen.
+// Weitere Datenquellen (Bezirke, Parks) hier als Eintrag ergänzen.
 export const SEEDS: Seed[] = [
   {
     file: 'osm-pois.json',
@@ -18,6 +19,17 @@ export const SEEDS: Seed[] = [
         .map(([group, count]) => `${group} ${count}`)
         .join(', ');
       console.log(`  POIs: ${groups}; übersprungen ${skipped}, gelöscht ${deleted}`);
+    },
+  },
+  {
+    // Haltestellen der Wiener Linien als pois mit source 'wiener_linien', category_group 'transport'
+    file: 'wiener-linien-haltestellen.json',
+    load: (db, content) => {
+      const { byCategory, skipped, deleted } = loadWienerLinienStations(db, JSON.parse(content));
+      const categories = Object.entries(byCategory)
+        .map(([category, count]) => `${category} ${count}`)
+        .join(', ');
+      console.log(`  Haltestellen: ${categories}; übersprungen ${skipped}, gelöscht ${deleted}`);
     },
   },
 ];
