@@ -12,6 +12,7 @@ import { answerToMap, describeAnswer, questionTypes, questionUis, type AnswerMap
 import './GameScreen.css';
 import StatusMessage from './StatusMessage.tsx';
 import GameMap, { type MapArea, type MapPoint } from './GameMap.tsx';
+import { isInVienna } from '../lib/vienna.ts';
 
 // Aufbau: Leben in der Kopfzeile (GameMap), Hinweis oben mittig (geführte Schritte, Punktauswahl), Toolbar mit einem Icon pro Suchtyp
 // (Phone rechts unten, Laptop unten mittig) und ein kleines Fenster über der Toolbar für Formular,
@@ -58,6 +59,8 @@ interface GameScreenProps {
 const ASKED_KEY_PREFIX = 'wobist:asked:';
 /** Kartenpunkt des noch nicht bestätigten Verstecks */
 const HIDING_SPOT_PREVIEW = 'hiding-spot-preview';
+/** Gleiche Meldung wie im Backend (lobby/lobbies.ts) */
+const OUTSIDE_VIENNA = 'Dein Versteck muss in Wien liegen.';
 
 /** Antworten dieser Runde aus dem sessionStorage, damit sie ein Neuladen überstehen */
 function loadAsked(storageKey: string): AskedQuestion[] {
@@ -308,6 +311,12 @@ export default function GameScreen({
 
   const movePoint = async (key: string, position: LngLat): Promise<boolean> => {
     if (key === HIDING_SPOT_PREVIEW) {
+      // false: Der Marker springt an seine alte Stelle zurück
+      if (!isInVienna(position)) {
+        showError(OUTSIDE_VIENNA);
+        return false;
+      }
+      setMessage(null);
       setPendingHidingSpot(position);
       return true;
     }
@@ -342,6 +351,10 @@ export default function GameScreen({
     }
 
     if (setupStep === 'hidingSpot') {
+      if (!isInVienna(lngLat)) {
+        showError(OUTSIDE_VIENNA);
+        return;
+      }
       setMessage(null);
       setPendingHidingSpot(lngLat);
       return;

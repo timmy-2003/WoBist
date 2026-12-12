@@ -15,6 +15,8 @@ const LOBBY = 'lobby-1';
 const STEPHANSDOM = { lng: 16.3725, lat: 48.2085 };
 const RIESENRAD = { lng: 16.3958, lat: 48.2166 };
 const SCHOENBRUNN = { lng: 16.3122, lat: 48.1849 };
+// Flughafen Schwechat: knapp außerhalb von Wien
+const SCHWECHAT = { lng: 16.5697, lat: 48.1103 };
 
 test('ganze Runde: verstecken, fragen, tippen, gewinnen, Lobby wieder offen', (t) => {
   t.after(() => ['a', 'b', 'c'].forEach((id) => leaveLobby(LOBBY, id)));
@@ -28,6 +30,9 @@ test('ganze Runde: verstecken, fragen, tippen, gewinnen, Lobby wieder offen', (t
   assert.throws(() => joinLobby(LOBBY, 'd', 'anna'), /vergeben/);
 
   startGame(LOBBY);
+  // Gespielt wird nur in Wien
+  assert.throws(() => setHidingSpot(LOBBY, 'a', SCHWECHAT), /Versteck muss in Wien/);
+  assert.throws(() => setPosition(LOBBY, 'a', SCHWECHAT), /Position muss in Wien/);
   setHidingSpot(LOBBY, 'a', STEPHANSDOM);
   setHidingSpot(LOBBY, 'b', RIESENRAD);
   assert.throws(() => setHidingSpot(LOBBY, 'b', SCHOENBRUNN), /bereits gesetzt/);
@@ -52,6 +57,9 @@ test('ganze Runde: verstecken, fragen, tippen, gewinnen, Lobby wieder offen', (t
   const thermometer = answerQuestion(LOBBY, 'a', { type: 'thermometer', pointA: RIESENRAD, pointB: STEPHANSDOM });
   assert.equal(thermometer.answer.type === 'thermometer' && thermometer.answer.closer, 'A');
   assert.throws(() => answerQuestion(LOBBY, 'a', { type: 'gibtsnicht' }), /Diese Frage gibt es nicht/);
+
+  // Tipp außerhalb Wiens wird abgelehnt und kostet kein Leben
+  assert.throws(() => guess(LOBBY, 'a', SCHWECHAT), /innerhalb von Wien/);
 
   // Fehltipp kostet ein Leben, Treffer füllt auf
   assert.equal(guess(LOBBY, 'a', STEPHANSDOM).lives, 2);

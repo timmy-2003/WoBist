@@ -3,6 +3,7 @@ import type { LngLat, LobbyState, LobbyStatus, LobbySummary, Player } from '../.
 import { config } from '../config.ts';
 import { gameEvents } from '../game/events.ts';
 import { distanceMeters } from '../geo.ts';
+import { isInVienna } from '../vienna.ts';
 
 // Lobbies liegen vorerst nur im Arbeitsspeicher und sind nach einem Neustart leer.
 
@@ -67,6 +68,12 @@ export function parseLngLat(raw: unknown): LngLat {
 
   if (!valid) throw new LobbyError('Ungültige Koordinaten.');
   return { lng, lat };
+}
+
+/** Gespielt wird nur in Wien; `message` sagt, was außerhalb lag */
+function requireInVienna(point: LngLat, message: string): LngLat {
+  if (!isInVienna(point)) throw new LobbyError(message);
+  return point;
 }
 
 /** Zurück in den Warteraum: gleiche Spieler*innen, Verstecke, Positionen, Leben und Tipps zurückgesetzt */
@@ -180,7 +187,7 @@ export function getHidingSpot(playerId: string): LngLat | null {
 export function setPosition(lobbyId: string, playerId: string, rawPosition: unknown): LobbyState {
   const lobby = getLobby(lobbyId);
   requireStatus(lobby, 'hiding', 'seeking');
-  getPlayer(lobby, playerId).position = parseLngLat(rawPosition);
+  getPlayer(lobby, playerId).position = requireInVienna(parseLngLat(rawPosition), 'Deine Position muss in Wien liegen.');
   return lobby;
 }
 
@@ -191,7 +198,7 @@ export function setHidingSpot(lobbyId: string, playerId: string, rawHidingSpot: 
   if (player.hasHidingSpot) throw new LobbyError('Dein Versteck ist bereits gesetzt.');
   requireStatus(lobby, 'hiding');
 
-  hidingSpots.set(playerId, parseLngLat(rawHidingSpot));
+  hidingSpots.set(playerId, requireInVienna(parseLngLat(rawHidingSpot), 'Dein Versteck muss in Wien liegen.'));
   player.hasHidingSpot = true;
   advancePhase(lobby);
   return lobby;
@@ -206,7 +213,8 @@ export function guess(
   requireStatus(lobby, 'seeking');
   const player = getPlayer(lobby, playerId);
   requireActive(player);
-  const position = parseLngLat(rawPosition);
+  // Vor dem Abzug eines Lebens prüfen: Ein Tipp außerhalb Wiens kostet nichts
+  const position = requireInVienna(parseLngLat(rawPosition), 'Tipps gehen nur innerhalb von Wien.');
 
   // Ein Tipp kann mehrere Verstecke treffen, wenn sie nah beieinander liegen
   const found = lobby.players.filter((other) => {

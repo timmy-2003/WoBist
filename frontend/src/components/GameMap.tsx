@@ -8,6 +8,7 @@ import './MapMarkers.css';
 import './GameMap.css';
 import StatusMessage from './StatusMessage.tsx';
 import { gameMapStyle } from '../lib/map-style.ts';
+import { VIENNA_ATTRIBUTION, VIENNA_MAX_BOUNDS, viennaMask, viennaOutline } from '../lib/vienna.ts';
 
 setWorkerUrl(maplibreWorkerUrl);
 const VIENNA_CENTER: LngLatLike = [16.3738, 48.2082];
@@ -151,7 +152,9 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
       zoom: cityZoom(containerRef.current),
       pitch: 55,
       bearing: -35,
-      minZoom: 5,
+      // Gespielt wird nur in Wien: nicht weiter weg verschieben oder herauszoomen
+      maxBounds: VIENNA_MAX_BOUNDS,
+      minZoom: 9,
       maxZoom: 19,
       maxPitch: 65,
       attributionControl: false,
@@ -172,6 +175,17 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
       const updateView = () => setIsometric(map.getPitch() > 15);
       map.on('moveend', updateView);
       updateView();
+      // Alles außerhalb Wiens grau überdecken, die Stadtgrenze als Linie; liegt über Straßen und Beschriftungen
+      map.addSource('vienna-mask', { type: 'geojson', data: viennaMask, attribution: VIENNA_ATTRIBUTION });
+      map.addLayer({ id: 'vienna-mask', type: 'fill', source: 'vienna-mask', paint: { 'fill-color': '#d9dde1', 'fill-opacity': 0.7 } });
+      map.addSource('vienna-outline', { type: 'geojson', data: viennaOutline });
+      map.addLayer({
+        id: 'vienna-outline',
+        type: 'line',
+        source: 'vienna-outline',
+        paint: { 'line-color': '#172431', 'line-width': 1.2, 'line-opacity': 0.6 },
+      });
+      // Kreise (Tipps, Antworten) danach, damit sie über der Maske liegen
       map.addSource(AREA_SOURCE, { type: 'geojson', data: toFeatureCollection(areasRef.current) });
       map.addLayer({
         id: 'areas-fill',
