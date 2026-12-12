@@ -72,14 +72,16 @@ Die Daten aus Overpass müssen …
 WoBist/
 ├── frontend/            React + Vite + MapLibre GL JS
 │   ├── src/
-│   │   ├── components/  UI-Komponenten (z. B. GameMap)
+│   │   ├── components/  Ansichten (LobbyList, JoinLobby, WaitingRoom, GameMap)
 │   │   └── lib/         Hilfsmodule (z. B. Socket.IO-Client)
 │   └── nginx.conf       Webserver + Proxy zum Backend (Deployment)
 ├── backend/             Node.js + Express + Socket.IO
 │   └── src/
 │       ├── routes/      REST-Endpunkte unter /api
 │       ├── socket/      Echtzeit-Events (Lobby, Spielverlauf)
+│       ├── lobby/       Lobbies und Spieler*innen (vorerst im Arbeitsspeicher)
 │       └── questions/   Logik zur Beantwortung der Fragentypen
+├── shared/              Typen, die Frontend und Backend teilen (Socket-Events)
 ├── database/            SQLite
 │   ├── migrations/      SQL-Schema (läuft beim Backend-Start)
 │   └── seeds/           Test- und Geodaten-Importe

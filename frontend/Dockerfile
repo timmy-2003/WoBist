@@ -8,6 +8,7 @@ COPY backend/package.json backend/
 COPY frontend/package.json frontend/
 RUN npm ci -w frontend
 
+COPY shared shared
 COPY frontend frontend
 RUN npm run build -w frontend
 

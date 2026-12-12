@@ -3,13 +3,13 @@ import { Server } from 'socket.io';
 import { app } from './app.ts';
 import { config } from './config.ts';
 import { migrate } from './db.ts';
-import { registerSocketHandlers } from './socket/index.ts';
+import { registerSocketHandlers, type GameServer } from './socket/index.ts';
 
 migrate();
 
 const httpServer = createServer(app);
 
-const io = new Server(httpServer, {
+const io: GameServer = new Server(httpServer, {
   cors: { origin: config.corsOrigin },
 });
 registerSocketHandlers(io);

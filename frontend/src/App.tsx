@@ -1,28 +1,103 @@
 import { useEffect, useState } from 'react';
+import type { LobbyState, LobbySummary } from '../../shared/socket-events.ts';
 import GameMap from './components/GameMap.tsx';
+import JoinLobby from './components/JoinLobby.tsx';
+import LobbyList from './components/LobbyList.tsx';
+import WaitingRoom from './components/WaitingRoom.tsx';
+import { socket } from './lib/socket.ts';
 
-interface HealthResponse {
-  status: string;
-  db: string;
+interface Session {
+  playerId: string;
+  lobby: LobbyState;
 }
 
 export default function App() {
-  const [health, setHealth] = useState('…');
+  const [connected, setConnected] = useState(socket.connected);
+  const [lobbies, setLobbies] = useState<LobbySummary[]>([]);
+  const [selectedLobbyId, setSelectedLobbyId] = useState<string | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/health')
-      .then((res) => res.json() as Promise<HealthResponse>)
-      .then((data) => setHealth(`Backend: ${data.status}, DB: ${data.db}`))
-      .catch(() => setHealth('Backend nicht erreichbar'));
+    const onConnect = () => setConnected(true);
+    const onDisconnect = () => {
+      setConnected(false);
+      // Der Server entfernt uns beim Trennen aus der Lobby, also zurück zum Start
+      setSession(null);
+      setSelectedLobbyId(null);
+      setNotice('Die Verbindung zum Server wurde unterbrochen. Bitte tritt erneut einer Lobby bei.');
+    };
+    const onLobbyUpdate = (lobby: LobbyState) =>
+      setSession((current) => (current && current.lobby.id === lobby.id ? { ...current, lobby } : current));
+
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('lobbies:update', setLobbies);
+    socket.on('lobby:update', onLobbyUpdate);
+
+    return () => {
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('lobbies:update', setLobbies);
+      socket.off('lobby:update', onLobbyUpdate);
+    };
   }, []);
+
+  const joinLobby = async (lobbyId: string, playerName: string): Promise<string | null> => {
+    const result = await socket.emitWithAck('lobby:join', { lobbyId, playerName });
+    if (!result.ok) return result.error;
+
+    setSession({ playerId: result.playerId, lobby: result.lobby });
+    setSelectedLobbyId(null);
+    return null;
+  };
+
+  const leaveLobby = () => {
+    socket.emit('lobby:leave');
+    setSession(null);
+  };
+
+  const startGame = async (): Promise<string | null> => {
+    const result = await socket.emitWithAck('game:start');
+    return result.ok ? null : result.error;
+  };
+
+  const selectLobby = (lobbyId: string) => {
+    setNotice(null);
+    setSelectedLobbyId(lobbyId);
+  };
+
+  const selectedLobby = lobbies.find((lobby) => lobby.id === selectedLobbyId);
+
+  let content;
+  if (session?.lobby.status === 'running') {
+    content = <GameMap />;
+  } else if (session) {
+    content = (
+      <WaitingRoom lobby={session.lobby} playerId={session.playerId} onStart={startGame} onLeave={leaveLobby} />
+    );
+  } else if (selectedLobby) {
+    content = (
+      <JoinLobby
+        lobby={selectedLobby}
+        onJoin={(playerName) => joinLobby(selectedLobby.id, playerName)}
+        onBack={() => setSelectedLobbyId(null)}
+      />
+    );
+  } else {
+    content = <LobbyList lobbies={lobbies} connected={connected} notice={notice} onSelect={selectLobby} />;
+  }
 
   return (
     <div className="app">
       <header className="app-header">
         <h1>Wo (b)ist?</h1>
-        <span className="health">{health}</span>
+        <span className="header-info">
+          {session ? `${session.lobby.name} · ` : ''}
+          {connected ? 'verbunden' : 'nicht verbunden'}
+        </span>
       </header>
-      <GameMap />
+      {content}
     </div>
   );
 }

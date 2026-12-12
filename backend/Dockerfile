@@ -8,6 +8,7 @@ COPY backend/package.json backend/
 COPY frontend/package.json frontend/
 RUN npm ci -w backend --omit=dev
 
+COPY shared shared
 COPY backend/src backend/src
 COPY database/migrations database/migrations
 
