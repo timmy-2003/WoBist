@@ -49,6 +49,7 @@ Angelegt wurden ein Monorepo mit npm Workspaces (`frontend/`, `backend/`), `data
 - **Backend-Imports mit Endung:** relative Imports als `./db.ts` schreiben.
 - **Nur entfernbare TypeScript-Syntax im Backend:** kein `enum`, kein `namespace`, keine Constructor-Parameter-Properties. Node kann solchen Code nicht direkt ausführen; `tsc` (`erasableSyntaxOnly`) meldet ihn.
 - **MapLibre 6 hat keinen Default-Export:** `import { Map as MapLibreMap } from 'maplibre-gl'`, nicht `import maplibregl from 'maplibre-gl'`.
+- **MapLibre-Worker-URL setzen:** MapLibre 6 lädt seinen Web Worker als eigene Datei neben `maplibre-gl.mjs`. Unter Vite existiert die Datei dort nicht, die Karte bleibt grau. Deshalb in `GameMap.tsx` `setWorkerUrl()` mit `maplibre-gl/dist/maplibre-gl-worker.mjs?url` aufrufen (am 2026-12-12 nachgezogen).
 - **Schema-Änderungen** als neue Migration (`002_….sql`), bestehende Dateien nicht ändern.
 
 ## Stand
