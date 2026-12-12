@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { LngLat, LobbyState, LobbyStatus, LobbySummary, Player } from '../../../shared/socket-events.ts';
 import { config } from '../config.ts';
 import { gameEvents } from '../game/events.ts';
@@ -7,6 +8,7 @@ import { distanceMeters } from '../geo.ts';
 
 const MAX_NAME_LENGTH = 20;
 const MAX_LIVES = 3;
+const MIN_PLAYERS_TO_START = 2;
 const LOBBY_COUNT = 3;
 
 export class LobbyError extends Error {}
@@ -24,7 +26,7 @@ const lobbies = new Map<string, LobbyState>(
         guesses: [],
         guessRadiusMeters: config.guessRadiusMeters,
         winnerName: null,
-        round: 0,
+        gameId: '',
       },
     ];
   }),
@@ -155,9 +157,12 @@ export function leaveLobby(lobbyId: string, playerId: string): LobbyState {
 export function startGame(lobbyId: string): LobbyState {
   const lobby = getLobby(lobbyId);
   if (lobby.status !== 'waiting') throw new LobbyError('Das Spiel läuft bereits.');
+  if (lobby.players.length < MIN_PLAYERS_TO_START) {
+    throw new LobbyError(`Zum Starten braucht es mindestens ${MIN_PLAYERS_TO_START} Spieler*innen.`);
+  }
 
   lobby.status = 'hiding';
-  lobby.round += 1;
+  lobby.gameId = randomUUID();
   gameEvents.emit('game:started', { lobbyId: lobby.id, players: lobby.players });
   return lobby;
 }

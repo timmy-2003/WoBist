@@ -22,6 +22,7 @@ test('ganze Runde: verstecken, fragen, tippen, gewinnen, Lobby wieder offen', (t
   gameEvents.on('game:finished', (event) => finished.push(event));
 
   joinLobby(LOBBY, 'a', 'Anna');
+  assert.throws(() => startGame(LOBBY), /mindestens 2/, 'allein lässt sich nicht starten');
   joinLobby(LOBBY, 'b', 'Ben');
   joinLobby(LOBBY, 'c', 'Cleo');
   assert.throws(() => joinLobby(LOBBY, 'd', 'anna'), /vergeben/);
@@ -37,11 +38,17 @@ test('ganze Runde: verstecken, fragen, tippen, gewinnen, Lobby wieder offen', (t
   // Radar braucht eine Position
   assert.throws(() => answerQuestion(LOBBY, 'a', { type: 'radar', radiusMeters: 1000 }), /Position/);
   setPosition(LOBBY, 'a', STEPHANSDOM);
-  const radar = answerQuestion(LOBBY, 'a', { type: 'radar', radiusMeters: 5000 });
-  assert.deepEqual(radar.answer, { type: 'radar', center: STEPHANSDOM, radiusMeters: 5000, within: true });
+  // Riesenrad (Ben) liegt knapp 2 km vom Stephansdom: außerhalb von 1 km
+  const radar = answerQuestion(LOBBY, 'a', { type: 'radar', radiusMeters: 1000 });
+  assert.deepEqual(radar.answer, { type: 'radar', center: STEPHANSDOM, radiusMeters: 1000, within: false });
   assert.equal(radar.hidingSpotCount, 2);
+  assert.throws(() => answerQuestion(LOBBY, 'a', { type: 'radar', radiusMeters: 2000 }), /Radius/, 'höchstens 1 km');
   assert.equal(answerQuestion(LOBBY, 'a', { type: 'radar', radiusMeters: 250 }).answer.type, 'radar');
-  assert.throws(() => answerQuestion(LOBBY, 'a', { type: 'radar', radiusMeters: 300 }), /Radius/);
+  // Zwei Radar-Fragen pro Minute; ungültige Anfragen oben zählen nicht mit
+  assert.throws(() => answerQuestion(LOBBY, 'a', { type: 'radar', radiusMeters: 500 }), /2-mal pro Minute/);
+  // Das Limit gilt pro Person: Ben kann trotzdem fragen
+  setPosition(LOBBY, 'b', RIESENRAD);
+  assert.equal(answerQuestion(LOBBY, 'b', { type: 'radar', radiusMeters: 500 }).answer.type, 'radar');
   const thermometer = answerQuestion(LOBBY, 'a', { type: 'thermometer', pointA: RIESENRAD, pointB: STEPHANSDOM });
   assert.equal(thermometer.answer.type === 'thermometer' && thermometer.answer.closer, 'A');
   assert.throws(() => answerQuestion(LOBBY, 'a', { type: 'gibtsnicht' }), /Diese Frage gibt es nicht/);
@@ -63,11 +70,15 @@ test('ganze Runde: verstecken, fragen, tippen, gewinnen, Lobby wieder offen', (t
   // Die Lobby ist sofort wieder im Warteraum: gleiche Leute, alles zurückgesetzt, offen für neue
   const lobbyAfter = end.lobby;
   assert.equal(lobbyAfter.status, 'waiting');
-  assert.equal(lobbyAfter.round, 1);
+  const finishedGameId = lobbyAfter.gameId;
+  assert.ok(finishedGameId, 'die Runde hatte eine ID');
   assert.equal(lobbyAfter.players.length, 3);
   assert.ok(lobbyAfter.players.every((p) => !p.eliminated && !p.hasHidingSpot && p.lives === 3 && !p.position));
   assert.equal(lobbyAfter.guesses.length, 0);
   assert.equal(lobbyAfter.winnerName, null);
   joinLobby(LOBBY, 'd', 'Dora');
   leaveLobby(LOBBY, 'd');
+
+  // Neue Runde, neue ID: Im Browser gemerkte Antworten der alten Runde tauchen nicht wieder auf
+  assert.notEqual(startGame(LOBBY).gameId, finishedGameId);
 });

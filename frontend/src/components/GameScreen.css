@@ -1,89 +1,130 @@
-/* Spielaktionen und Fragen im gemeinsamen Weiß-/Limetten-Theme. */
-.game-action-panel.map-controls {
-  top: 118px; bottom: auto; left: max(26px, env(safe-area-inset-left)); right: auto; margin: 0;
-  width: 360px; max-width: calc(100% - 120px); max-height: calc(100% - 150px);
-  gap: 14px; padding: 22px; border: 2px solid #fff; border-radius: 24px;
-  background: #fffffff5; color: #172431; box-shadow: 0 12px 40px #19374629;
-  scrollbar-width: thin; scrollbar-color: #bbc8a3 transparent;
+/* Spielansicht: Hinweis oben mittig, Toolbar und Fenster darüber, im Weiß-/Limetten-Theme der Karte. */
+
+.game-guide,
+.game-toolbar,
+.game-sheet {
+  position: absolute;
+  z-index: 6;
+  border: 2px solid #fff;
+  background: #fffffff5;
+  color: #172431;
+  box-shadow: 0 12px 40px #19374629;
 }
-.game:has(.map-drawer) .game-action-panel { visibility: hidden; }
-.game-action-panel > strong, .game-action-panel .map-controls-status > strong { font-size: 19px; font-weight: 850; letter-spacing: -.035em; }
-.game-action-panel .map-controls-hint { color: #6b756d; font-size: 12px; line-height: 1.5; margin: 0; }
-.game-action-panel .lives { color: #91b508; font-size: 20px; }
-.game-action-panel button { padding: 11px 12px; border: 1px solid #bddf26; border-radius: 12px; background: #d0ff20; color: #172431; box-shadow: 0 2px 0 #9cbb19; font-size: 12px; font-weight: 800; }
-.game-action-panel button:hover:not(:disabled) { background: #e0ff7b; }
-.game-action-panel button.secondary { border-color: #e2e7db; background: #f0f3eb; box-shadow: 0 2px 0 #dce1d5; color: #596552; }
-.game-action-panel button.is-selected { background: #d0ff20; color: #172431; border-color: #b7d525; }
-.game-action-panel button:focus-visible, .game-action-panel select:focus-visible, .game-action-panel summary:focus-visible { outline: 3px solid #8da719; outline-offset: 3px; }
-.game-action-panel .map-controls-buttons { gap: 7px; }
-.game-action-panel .map-controls-buttons button { padding: 11px 6px; }
-.question-composer { padding-top: 16px; border-top: 1px solid #e8ecdf; }
+/* Offenes Menü oder Spielerliste liegt über allem */
+.game:has(.map-drawer) :is(.game-guide, .game-toolbar, .game-sheet) { visibility: hidden; }
+
+/* Hinweis oben mittig: geführte Schritte, Punktauswahl, Warten */
+.game-guide {
+  top: calc(max(22px, env(safe-area-inset-top)) + 92px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(440px, calc(100% - 40px));
+  padding: 14px 18px;
+  border-radius: 18px;
+  text-align: center;
+}
+.game-guide strong { font-size: 18px; font-weight: 850; letter-spacing: -.03em; }
+.game-guide p { margin: 0; color: #5f6b62; font-size: 12px; line-height: 1.5; }
+.game-guide-actions { display: flex; gap: 8px; margin-top: 6px; }
+
+/* Buttons in Hinweis und Fenster */
+:is(.game-guide, .game-sheet) button { padding: 11px 14px; border: 1px solid #bddf26; border-radius: 12px; background: #d0ff20; color: #172431; box-shadow: 0 2px 0 #9cbb19; font-size: 12px; font-weight: 800; cursor: pointer; }
+:is(.game-guide, .game-sheet) button:hover:not(:disabled) { background: #e0ff7b; }
+:is(.game-guide, .game-sheet) button.secondary { border-color: #e2e7db; background: #f0f3eb; box-shadow: 0 2px 0 #dce1d5; color: #596552; }
+:is(.game-guide, .game-sheet) button.is-selected { background: #d0ff20; color: #172431; border-color: #b7d525; }
+:is(.game-guide, .game-sheet, .game-toolbar) :is(button, select, input, summary):focus-visible { outline: 3px solid #8da719; outline-offset: 3px; }
+
+/* Toolbar: ein Icon pro Suchtyp; Laptop unten mittig, Phone rechts unten (siehe unten) */
+.game-toolbar {
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px;
+  border-radius: 22px;
+}
+.game-tool {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 66px;
+  padding: 9px 8px 7px;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  background: transparent;
+  color: #22322b;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.game-tool svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.game-tool:hover:not(:disabled) { background: #f0f7dc; }
+.game-tool[aria-pressed='true'] { border-color: #b7d525; background: #d0ff20; }
+.game-tool:disabled { opacity: .45; cursor: not-allowed; }
+.game-tool-badge { position: absolute; top: 2px; right: 4px; min-width: 18px; padding: 2px 5px; border-radius: 9px; background: #172431; color: #fff; font-size: 9px; line-height: 1.2; }
+.game-tool:disabled .game-tool-badge { background: #8c744d; }
+
+/* Fenster über der Toolbar: Frage-Formular, Antworten, Meldungen */
+.game-sheet {
+  bottom: calc(26px + 86px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(400px, calc(100% - 40px));
+  max-height: calc(100% - 330px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 18px;
+  overflow-y: auto;
+  border-radius: 22px;
+  scrollbar-width: thin;
+  scrollbar-color: #bbc8a3 transparent;
+}
+.game-sheet > .game-sheet-close { align-self: flex-end; margin: -8px -8px -12px 0; padding: 2px 10px; border: 0; background: transparent; box-shadow: none; color: #6b756d; font-size: 20px; line-height: 1; }
+.game-sheet .status-message { font-size: 11px; }
+
+/* Inhalte des Fensters */
 .question-eyebrow { color: #6f7d58; font-size: 9px; font-weight: 850; letter-spacing: .12em; }
-.question-type-tabs { display: flex; flex-wrap: wrap; gap: 5px; padding: 5px; margin-top: 10px; border-radius: 13px; background: #eff2e9; }
-.question-type-tabs button { flex: 1; background: transparent; color: #68755b; border-color: transparent; box-shadow: none; padding: 10px 8px; }
-.question-type-tabs button.is-selected { border-color: #c4e92a; box-shadow: 0 2px 0 #aec827; }
-.question-prompt { margin: 16px 0 14px; font-size: 16px; line-height: 1.4; font-weight: 800; letter-spacing: -.025em; }
-.game-action-panel .question-form { min-width: 0; margin: 0; padding: 0; border: 0; gap: 10px; }
+.question-prompt { margin: 8px 0 14px; font-size: 16px; line-height: 1.4; font-weight: 800; letter-spacing: -.025em; }
+.game-sheet .question-form { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; border: 0; gap: 10px; }
 .question-form label { font-size: 11px; font-weight: 750; color: #68715d; }
 .question-form select { width: 100%; padding: 12px; border: 1px solid #dfe5d6; border-radius: 11px; background: #f8faf3; color: #243328; font-size: 13px; }
 .question-form > button { padding: 13px; }
-.question-explanation { margin: 0; color: #738065; font-size: 12px; line-height: 1.6; }
-.question-progress { margin: 12px 0 0; color: #586d24; font-size: 12px; }
-.question-pick-guide { padding: 14px; border: 1px solid #c8df7c; border-radius: 14px; background: #f4ffd8; }
-.question-pick-guide strong { font-size: 12px; color: #425626; }
-.question-pick-guide p { margin: 8px 0 12px; font-size: 13px; line-height: 1.5; }
-.question-result { padding: 16px; border: 1px solid #d9e8b3; border-left: 4px solid #b9e410; border-radius: 15px; background: linear-gradient(120deg, #f3ffd8, #fafcf5); }
-.question-result-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.question-number { padding: 4px 7px; border-radius: 7px; background: #e7efda; color: #5b6d43; font-size: 10px; font-weight: 850; }
-.question-result > p { margin: 12px 0; font-size: 14px; font-weight: 700; line-height: 1.5; }
-.game-action-panel .question-map-button { padding: 7px 10px; border: 1px solid #d6dfc7; background: #fff; color: #5b6c43; box-shadow: none; font-size: 10px; }
-.game-action-panel .question-map-button[aria-pressed='true'] { background: #e3f7ad; border-color: #bfda7c; }
-.question-stale { display: block; margin: 10px 0; color: #8c744d; line-height: 1.5; font-size: 10px; }
-.question-history { padding-top: 12px; border-top: 1px solid #e8ecdf; }
-.question-history summary { cursor: pointer; color: #526444; font-size: 12px; font-weight: 800; }
-.question-history summary > span { display: inline-block; margin-left: 6px; padding: 3px 7px; border-radius: 10px; background: #edf2e4; font-size: 10px; }
-.question-history-hint { color: #819071; font-size: 10px; line-height: 1.6; margin: 12px 0; }
-.question-history-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.question-history-list li { padding: 12px; border: 1px solid #e7ebdf; border-radius: 12px; background: #f9faf5; }
-.question-history-list li > div { display: flex; gap: 8px; align-items: center; }
-.question-history-list strong { font-size: 11px; }
-.question-history-list small { margin-left: auto; color: #a38a5e; font-size: 9px; }
-.question-history-list p { margin: 9px 0 12px; color: #637057; font-size: 12px; line-height: 1.5; }
-.question-history-list .is-stale { border-style: dashed; }
-.question-error, .question-notice { margin: 0; padding: 12px; border-radius: 12px; font-size: 12px; line-height: 1.6; }
-.question-error { background: #fff0e8; color: #a24427; }
-.question-notice { background: #eff6e2; color: #547236; }
-.question-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-width: 650px) {
-  /* Volle Breite; endet unter den Werkzeugen rechts oben (bis ca. 225 px) */
-  .game-action-panel.map-controls {
-    top: auto; bottom: calc(24px + env(safe-area-inset-bottom)); left: 14px; right: 14px; width: auto; max-width: none;
-    max-height: min(54%, calc(100% - 252px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
-    padding: 16px; border-radius: 20px; gap: 12px;
-  }
-  .game-action-panel .map-controls-status > strong { font-size: 17px; }
-  .question-prompt { font-size: 14px; }
-  .game-action-panel .map-controls-buttons { flex-wrap: wrap; }
-  .game-action-panel .map-controls-buttons button { min-width: 65px; font-size: 10px; }
-}
-@media (max-height: 520px) { .game-action-panel.map-controls { top: 102px; bottom: auto; max-height: calc(100% - 118px); } }
-
-.game-phase-heading { display: flex; align-items: center; gap: 12px; }
-.game-phase-icon { display: grid; place-items: center; width: 43px; height: 43px; flex-shrink: 0; border-radius: 14px; background: #e8f7c4; color: #647d35; font-size: 30px; }
-.game-phase-heading > div, .game-phase-title { display: flex; flex-direction: column; gap: 5px; }
-.game-phase-heading strong, .game-phase-title strong { font-size: 19px; font-weight: 850; letter-spacing: -.04em; }
-.game-ready-progress { padding: 12px; border: 1px solid #e4ebd8; border-radius: 13px; background: #f7faf1; }
-.game-ready-progress > div { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 10px; color: #768367; font-size: 10px; }
-.game-ready-progress strong { color: #537333; }
-.game-ready-progress progress { display: block; appearance: none; width: 100%; height: 6px; border: 0; border-radius: 5px; overflow: hidden; background: #e8eddf; accent-color: #b7de2a; }
-.game-ready-progress progress::-webkit-progress-bar { background: #e8eddf; border-radius: 5px; }
-.game-ready-progress progress::-webkit-progress-value { background: #b7de2a; border-radius: 5px; }
-.game-ready-progress progress::-moz-progress-bar { background: #b7de2a; border-radius: 5px; }
-.game-action-panel .lives { display: flex; gap: 3px; padding: 7px 9px; border: 1px solid #e5edd7; border-radius: 12px; background: #f5faeb; line-height: 1; letter-spacing: 0; }
-.lives .life-empty { color: #d7ddcf; }
-.game-opponents > span { color: #7a866c; font-size: 10px; }
-.game-opponents ul { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 0; padding: 0; list-style: none; }
-.game-opponents li { max-width: 100%; padding: 5px 9px; border-radius: 20px; color: #667651; background: #f0f4e8; font-size: 10px; font-weight: 650; overflow-wrap: anywhere; }
-.game-spectator-symbol { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 18px; background: #eaf3d9; color: #607f38; font-size: 41px; }
-.game-action-panel .status-message { font-size: 11px; }
 .question-composer > .status-message { margin-top: 12px; }
+.question-explanation { margin: 0; color: #738065; font-size: 12px; line-height: 1.6; }
+.question-result { padding: 4px 2px; }
+.question-result-heading { display: flex; align-items: center; gap: 8px; }
+.question-result-heading strong { font-size: 12px; }
+.question-number { padding: 4px 7px; border-radius: 7px; background: #e7efda; color: #5b6d43; font-size: 10px; font-weight: 850; }
+.question-result > p, .question-history-list p { margin: 10px 0 12px; font-size: 14px; font-weight: 700; line-height: 1.5; }
+.game-sheet .question-map-button { padding: 7px 10px; border: 1px solid #d6dfc7; background: #fff; color: #5b6c43; box-shadow: none; font-size: 10px; }
+.game-sheet .question-map-button[aria-pressed='true'] { background: #e3f7ad; border-color: #bfda7c; }
+.question-stale { margin-left: auto; color: #8c744d; font-size: 10px; }
+.question-history-list { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.question-history-list li { padding: 12px; border: 1px solid #e7ebdf; border-radius: 12px; background: #f9faf5; }
+.question-history-list p { font-size: 12px; font-weight: 650; color: #4f5c47; }
+.question-history-list .is-stale { border-style: dashed; }
+.question-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 650px) {
+  /* Hinweis unter der Kopfzeile, links neben den Kartenknöpfen rechts oben */
+  .game-guide { top: calc(84px + env(safe-area-inset-top)); left: 14px; right: 74px; width: auto; transform: none; padding: 12px 14px; }
+  .game-guide strong { font-size: 16px; }
+
+  /* Toolbar senkrecht rechts unten */
+  .game-toolbar { left: auto; right: 14px; transform: none; flex-direction: column; gap: 2px; padding: 5px; border-radius: 20px; }
+  .game-tool { min-width: 56px; padding: 6px 4px 5px; font-size: 8px; }
+  .game-tool svg { width: 22px; height: 22px; }
+
+  /* Fenster links neben der Toolbar */
+  .game-sheet { bottom: calc(24px + env(safe-area-inset-bottom)); left: 14px; right: 88px; width: auto; transform: none; max-height: calc(100% - 210px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 14px; }
+  .question-prompt { font-size: 14px; }
+}
