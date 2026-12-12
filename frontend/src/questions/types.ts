@@ -15,6 +15,11 @@ export interface QuestionFormProps {
   onAsk: (question: Question) => Promise<void>;
   /** Lässt nacheinander Punkte auf der Karte wählen; null, wenn abgebrochen */
   pickPoints: (requests: PickRequest[]) => Promise<LngLat[] | null>;
+  /**
+   * Zeigt vor dem Fragen etwas auf der Karte, z. B. einen gewählten Ort; null entfernt es.
+   * Die Karte fliegt zum ersten Punkt. Beim Schließen des Formulars wird die Vorschau entfernt.
+   */
+  onPreview: (layers: AnswerMapLayers | null) => void;
 }
 
 /** Was auf der Karte zu einer Antwort gezeigt wird */

@@ -25,10 +25,10 @@ backend/src/
   lobby/lobbies.ts        Lobbies, Phasen, Verstecke, Tipps (Arbeitsspeicher)
   game/events.ts          Spiel-Ereignisse (game:started, player:found, guess:missed, game:finished)
   questions/              ein Handler pro Fragentyp, Registry in index.ts
-  geodata/index.ts        Lesezugriff auf Bezirke, Parks, Haltestellen, POIs
+  geodata/index.ts        Lesezugriff auf Bezirke und POIs (Umkreis, Suche, einzelner POI)
   geo.ts                  Abstand (Haversine), Punkt-in-Fläche
   socket/                 context.ts (Helfer), lobby.ts, game.ts, questions.ts, index.ts (Registrierung)
-  routes/                 REST unter /api
+  routes/                 REST unter /api (health, pois: Suche für Fragen mit Ortsauswahl)
 backend/test/             *.test.ts, setup.ts setzt DATABASE_PATH=:memory:
 frontend/src/
   App.tsx                 Ansicht ergibt sich aus dem Zustand (kein Router)
@@ -42,7 +42,7 @@ Spielphasen: `waiting → hiding → seeking → finished → (game:restart) →
 
 ## Erweiterungspunkte (statt bestehende Dateien umzubauen)
 
-- **Neuer Fragentyp:** Interfaces in `shared/questions.ts` und je eine Zeile in den Unions `Question`/`Answer`; `backend/src/questions/<typ>.ts` (`QuestionHandler<'typ'>`) und eine Zeile in `questions/index.ts`; `frontend/src/questions/<typ>.tsx` (`QuestionUi<'typ'>`) und eine Zeile in `questions/index.ts`. tsc meldet, wenn ein Teil fehlt. Vorbild: `radar.ts` / `radar.tsx`. Punkte auf der Karte wählt ein Formular über `pickPoints()`.
+- **Neuer Fragentyp:** Interfaces in `shared/questions.ts` und je eine Zeile in den Unions `Question`/`Answer`; `backend/src/questions/<typ>.ts` (`QuestionHandler<'typ'>`) und eine Zeile in `questions/index.ts`; `frontend/src/questions/<typ>.tsx` (`QuestionUi<'typ'>`) und eine Zeile in `questions/index.ts`. tsc meldet, wenn ein Teil fehlt. Vorbild: `radar.ts` / `radar.tsx`. Punkte auf der Karte wählt ein Formular über `pickPoints()`, eine Vorschau vor dem Fragen (z. B. gewählter Ort) zeigt es über `onPreview()`. Vorbild für Fragen mit POI-Auswahl: `poi-radius.ts` / `poi-radius.tsx`.
 - **Geodaten in Fragen:** nur über `backend/src/geodata/index.ts`, kein SQL in Fragen. Neue Lesefunktionen dort ergänzen.
 - **Auf den Spielverlauf reagieren** (Punkte, Statistik, Persistenz): `gameEvents.on(…)` aus `backend/src/game/events.ts`, nicht `lobbies.ts` ändern.
 - **Neue Socket-Events:** Typ in `shared/socket-events.ts` am Ende von `ClientToServerEvents`/`ServerToClientEvents`; Handler in eigener Datei `backend/src/socket/<bereich>.ts` mit `register…Handlers(context)` und `respond(ack, () => …)`, eine Zeile in `socket/index.ts`.

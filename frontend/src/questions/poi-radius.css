@@ -1,0 +1,51 @@
+/* Ortssuche in der Frage „Ort im Umkreis“; Feldstil wie die Auswahllisten in GameScreen.css */
+
+.question-form .poi-search {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #dfe5d6;
+  border-radius: 11px;
+  background: #f8faf3;
+  color: #243328;
+  font-size: 13px;
+}
+
+.poi-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 190px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.poi-results button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #e3e7dd;
+  border-radius: 10px;
+  background: #fff;
+  color: #243328;
+  text-align: left;
+}
+
+.poi-results button.is-selected {
+  border-color: #9fb82e;
+  background: #f1fbc9;
+}
+
+.poi-results strong {
+  font-size: 13px;
+}
+
+.poi-results small {
+  color: #68715d;
+  font-size: 11px;
+  font-weight: 500;
+}

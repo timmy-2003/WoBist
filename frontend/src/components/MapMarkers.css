@@ -34,6 +34,7 @@
 .map-marker--thermometer { --marker-fill: #eef0e9; --marker-ink: #596752; }
 .map-marker--thermometer-closer { --marker-fill: #d0ff20; --marker-ink: #273824; }
 .map-marker--thermometer .map-marker-badge, .map-marker--thermometer-closer .map-marker-badge { font-size: 12px; }
+.map-marker--poi { --marker-fill: #dbe9ff; --marker-ink: #1d4f91; width: 34px; height: 34px; border-radius: 10px; z-index: 3; }
 .map-marker--faded { opacity: .5; }
 .map-marker-label {
   position: absolute;
