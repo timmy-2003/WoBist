@@ -57,7 +57,6 @@ const icons: Record<string, ReactNode> = {
   close: <path d="m6 6 12 12M6 18 18 6" />,
   pin: <><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>,
   people: <><circle cx="9" cy="7" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 5v3" /></>,
-  target: <><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></>,
   layers: <><path d="m2 8 10-6 10 6-10 6L2 8Z" /><path d="m2 13 10 6 10-6M2 18l10 6 10-6" /></>,
   leave: <><path d="M10 4H4v16h6M10 12h11m-5-5 5 5-5 5" /></>,
 };
@@ -277,10 +276,6 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
   }, [points, loading, attempt]);
 
 
-  function showOverview() {
-    mapRef.current?.flyTo({ center: VIENNA_CENTER, zoom: 12, bearing: 0, pitch: 0, duration: motionDuration(1000) });
-    setPanel(null);
-  }
   function togglePerspective() {
     const map = mapRef.current;
     if (!map) return;
@@ -311,7 +306,6 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
           <div className="map-drawer-heading"><div><span className="map-eyebrow">WO (B)IST?</span><h2 id="map-drawer-title">{drawerTitle}</h2></div><button ref={closeRef} className="map-close-button" onClick={() => setPanel(null)} aria-label="Fenster schließen"><Icon name="close" /></button></div>
           {panel === 'menu' && <>
             <p>Entdecke Wien aus einer neuen Perspektive.</p>
-            <button className="map-drawer-action map-drawer-action--primary" onClick={showOverview}><Icon name="target" />Ganz Wien ansehen</button>
             <button className="map-drawer-action" onClick={onLeave}><Icon name="leave" />Lobby verlassen</button>
           </>}
           {panel === 'players' && <>
@@ -322,7 +316,6 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
       )}
 
       <div className="map-tools" aria-label="Kartenansicht steuern">
-        <button className="map-icon-button" onClick={showOverview} aria-label="Ganz Wien ansehen" title="Ganz Wien ansehen"><Icon name="target" /></button>
         <button className={`map-icon-button${isometric ? ' is-active' : ''}`} onClick={togglePerspective} aria-label={isometric ? 'Zur flachen Karte wechseln' : 'Zur isometrischen Ansicht wechseln'} title={isometric ? 'Flache Karte' : 'Isometrische Ansicht'}><Icon name="layers" /><span className="map-tool-badge">{isometric ? '3D' : '2D'}</span></button>
       </div>
       <p className="map-gesture-hint">Drehen & neigen mit Rechtsklick + Ziehen</p>
