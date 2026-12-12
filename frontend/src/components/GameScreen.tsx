@@ -18,7 +18,7 @@ type PickMode = 'hidingSpot' | 'position' | 'guess';
 
 const PICK_HINTS: Record<PickMode, string> = {
   hidingSpot: 'Tippe auf die Karte, um dein Versteck zu setzen.',
-  position: 'Tippe auf die Karte, um deine Position zu setzen.',
+  position: 'Tippe auf die Karte, um deine aktuelle Position zu setzen.',
   guess: 'Tippe auf die Karte, wo du ein Versteck vermutest.',
 };
 
@@ -86,6 +86,10 @@ export default function GameScreen({
   const [questionType, setQuestionType] = useState<QuestionType>(questionTypes[0]);
 
   const me = lobby.players.find((player) => player.id === playerId);
+  // Nur die erste Position wird per Tipp gesetzt, danach wird der eigene Marker gezogen
+  const positionControl = me?.position
+    ? <p className="map-controls-hint">Deine Position änderst du, indem du deinen Marker auf der Karte ziehst.</p>
+    : null;
   const others = lobby.players.filter((player) => player.id !== playerId && !player.eliminated);
   // Antworten von vor einem Ausscheiden können sich auf ein Versteck beziehen, das nicht mehr im Spiel ist
   const isStale = (entry: AskedQuestion) => entry.hidingSpotCount > others.length;
@@ -253,8 +257,9 @@ export default function GameScreen({
         <div className="game-ready-progress"><div><span>Verstecke gewählt</span><strong>{lobby.players.filter((player) => player.hasHidingSpot).length} / {lobby.players.length}</strong></div><progress aria-label="Gewählte Verstecke" value={lobby.players.filter((player) => player.hasHidingSpot).length} max={Math.max(1, lobby.players.length)} /></div>
         <div className="map-controls-buttons">
           {pickButton('hidingSpot', hidingSpot ? 'Versteck gesetzt' : 'Versteck setzen', hidingSpot !== null)}
-          {pickButton('position', 'Position setzen')}
+          {!me?.position && pickButton('position', 'Aktuelle Position setzen')}
         </div>
+        {positionControl}
       </>
     );
   } else if (me?.eliminated) {
@@ -278,7 +283,7 @@ export default function GameScreen({
         </div>
         <div className="game-opponents"><span>Noch unentdeckt</span><ul>{others.map((player) => <li key={player.id}>{player.name}</li>)}</ul></div>
         <div className="map-controls-buttons">
-          {pickButton('position', 'Position')}
+          {!me?.position && pickButton('position', 'Aktuelle Position setzen')}
           {pickButton('guess', 'Tipp abgeben')}
           <button
             type="button"
@@ -295,6 +300,7 @@ export default function GameScreen({
             Frage stellen
           </button>
         </div>
+        {positionControl}
         {questionFormOpen && !questionPick && (
           <section id="question-composer" className="question-composer" aria-label="Neue Frage">
             <span className="question-eyebrow">GRENZE DIE SUCHE EIN</span>
@@ -326,7 +332,7 @@ export default function GameScreen({
 
       <div className="map-controls game-action-panel" aria-label="Spielaktionen">
         {controls}
-        {pickHint && pickMode !== 'position' && <div className="question-pick-guide" role="status"><strong>{questionPick ? `Punkt ${questionPick.picked.length + 1} von ${questionPick.requests.length}` : 'Auf der Karte auswählen'}</strong><p>{pickHint}</p><button type="button" className="secondary" onClick={() => { cancelQuestionPick(); setPickMode(null); }}>Auswahl abbrechen</button></div>}
+        {pickHint && <div className="question-pick-guide" role="status"><strong>{questionPick ? `Punkt ${questionPick.picked.length + 1} von ${questionPick.requests.length}` : 'Auf der Karte auswählen'}</strong><p>{pickHint}</p><button type="button" className="secondary" onClick={() => { cancelQuestionPick(); setPickMode(null); }}>Auswahl abbrechen</button></div>}
         {message && <StatusMessage tone={message.isError ? 'error' : 'success'}>{message.text}</StatusMessage>}
         {asked[0] && (
           <section className="question-result" aria-label="Neueste Antwort" aria-live="polite">

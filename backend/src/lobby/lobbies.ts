@@ -7,18 +7,18 @@ import { distanceMeters } from '../geo.ts';
 
 const MAX_NAME_LENGTH = 20;
 const MAX_LIVES = 3;
-const DEFAULT_LOBBY_NAMES = ['Innere Stadt', 'Prater', 'Schönbrunn'];
+const LOBBY_COUNT = 3;
 
 export class LobbyError extends Error {}
 
 const lobbies = new Map<string, LobbyState>(
-  DEFAULT_LOBBY_NAMES.map((name, index) => {
+  Array.from({ length: LOBBY_COUNT }, (_, index) => {
     const id = `lobby-${index + 1}`;
     return [
       id,
       {
         id,
-        name,
+        name: `Lobby ${index + 1}`,
         status: 'waiting',
         players: [],
         guesses: [],
