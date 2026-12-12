@@ -1,8 +1,11 @@
-import type { LngLat, LobbyState, LobbySummary, Player } from '../../../shared/socket-events.ts';
+import type { LngLat, LobbyState, LobbyStatus, LobbySummary, Player } from '../../../shared/socket-events.ts';
+import { config } from '../config.ts';
+import { distanceMeters } from '../geo.ts';
 
 // Lobbies liegen vorerst nur im Arbeitsspeicher und sind nach einem Neustart leer.
 
 const MAX_NAME_LENGTH = 20;
+const MAX_LIVES = 3;
 const DEFAULT_LOBBY_NAMES = ['Innere Stadt', 'Prater', 'Schönbrunn'];
 
 export class LobbyError extends Error {}
@@ -10,7 +13,18 @@ export class LobbyError extends Error {}
 const lobbies = new Map<string, LobbyState>(
   DEFAULT_LOBBY_NAMES.map((name, index) => {
     const id = `lobby-${index + 1}`;
-    return [id, { id, name, status: 'waiting', players: [] }];
+    return [
+      id,
+      {
+        id,
+        name,
+        status: 'waiting',
+        players: [],
+        guesses: [],
+        guessRadiusMeters: config.guessRadiusMeters,
+        winnerName: null,
+      },
+    ];
   }),
 );
 
@@ -21,6 +35,48 @@ function getLobby(lobbyId: string): LobbyState {
   const lobby = lobbies.get(lobbyId);
   if (!lobby) throw new LobbyError('Diese Lobby gibt es nicht.');
   return lobby;
+}
+
+function getPlayer(lobby: LobbyState, playerId: string): Player {
+  const player = lobby.players.find((candidate) => candidate.id === playerId);
+  if (!player) throw new LobbyError('Du bist nicht in dieser Lobby.');
+  return player;
+}
+
+function requireStatus(lobby: LobbyState, ...allowed: LobbyStatus[]): void {
+  if (!allowed.includes(lobby.status)) throw new LobbyError('Das ist in dieser Spielphase nicht möglich.');
+}
+
+function requireActive(player: Player): void {
+  if (player.eliminated) throw new LobbyError('Du bist bereits ausgeschieden.');
+}
+
+export function parseLngLat(raw: unknown): LngLat {
+  const { lng, lat } = (raw ?? {}) as Record<string, unknown>;
+  const valid =
+    typeof lng === 'number' &&
+    typeof lat === 'number' &&
+    Number.isFinite(lng) &&
+    Number.isFinite(lat) &&
+    Math.abs(lng) <= 180 &&
+    Math.abs(lat) <= 90;
+
+  if (!valid) throw new LobbyError('Ungültige Koordinaten.');
+  return { lng, lat };
+}
+
+/** Wechselt in die nächste Phase, sobald deren Bedingung erfüllt ist */
+function advancePhase(lobby: LobbyState): void {
+  if (lobby.status === 'hiding' && lobby.players.every((player) => player.hasHidingSpot)) {
+    lobby.status = 'seeking';
+  }
+  if (lobby.status === 'seeking') {
+    const remaining = lobby.players.filter((player) => !player.eliminated);
+    if (remaining.length <= 1) {
+      lobby.status = 'finished';
+      lobby.winnerName = remaining[0]?.name ?? null;
+    }
+  }
 }
 
 export function listLobbies(): LobbySummary[] {
@@ -40,13 +96,19 @@ export function joinLobby(lobbyId: string, playerId: string, rawName: unknown): 
   if (name.length > MAX_NAME_LENGTH) {
     throw new LobbyError(`Der Name darf höchstens ${MAX_NAME_LENGTH} Zeichen lang sein.`);
   }
-  if (lobby.status === 'running') throw new LobbyError('In dieser Lobby läuft bereits ein Spiel.');
+  if (lobby.status !== 'waiting') throw new LobbyError('In dieser Lobby läuft bereits ein Spiel.');
   if (lobby.players.some((player) => player.name.toLowerCase() === name.toLowerCase())) {
     throw new LobbyError('Dieser Name ist in der Lobby schon vergeben.');
   }
 
-  const player: Player = { id: playerId, name, position: null };
-  lobby.players.push(player);
+  lobby.players.push({
+    id: playerId,
+    name,
+    position: null,
+    hasHidingSpot: false,
+    lives: MAX_LIVES,
+    eliminated: false,
+  });
   return lobby;
 }
 
@@ -55,50 +117,93 @@ export function leaveLobby(lobbyId: string, playerId: string): LobbyState {
   lobby.players = lobby.players.filter((player) => player.id !== playerId);
   hidingSpots.delete(playerId);
 
-  // Sind alle weg, steht die Lobby wieder für eine neue Runde bereit
-  if (lobby.players.length === 0) lobby.status = 'waiting';
+  if (lobby.players.length === 0) {
+    // Sind alle weg, steht die Lobby wieder für eine neue Runde bereit
+    lobby.status = 'waiting';
+    lobby.guesses = [];
+    lobby.winnerName = null;
+  } else {
+    // Wer geht, kann die letzte fehlende Person beim Verstecken oder der letzte Gegner gewesen sein
+    advancePhase(lobby);
+  }
   return lobby;
 }
 
 export function startGame(lobbyId: string): LobbyState {
   const lobby = getLobby(lobbyId);
-  if (lobby.status === 'running') throw new LobbyError('Das Spiel läuft bereits.');
+  if (lobby.status !== 'waiting') throw new LobbyError('Das Spiel läuft bereits.');
 
-  lobby.status = 'running';
+  lobby.status = 'hiding';
   return lobby;
-}
-
-function getPlayerInRunningGame(lobby: LobbyState, playerId: string): Player {
-  if (lobby.status !== 'running') throw new LobbyError('Das Spiel hat noch nicht begonnen.');
-
-  const player = lobby.players.find((candidate) => candidate.id === playerId);
-  if (!player) throw new LobbyError('Du bist nicht in dieser Lobby.');
-  return player;
-}
-
-function parseLngLat(raw: unknown): LngLat {
-  const { lng, lat } = (raw ?? {}) as Record<string, unknown>;
-  const valid =
-    typeof lng === 'number' &&
-    typeof lat === 'number' &&
-    Number.isFinite(lng) &&
-    Number.isFinite(lat) &&
-    Math.abs(lng) <= 180 &&
-    Math.abs(lat) <= 90;
-
-  if (!valid) throw new LobbyError('Ungültige Koordinaten.');
-  return { lng, lat };
 }
 
 export function setPosition(lobbyId: string, playerId: string, rawPosition: unknown): LobbyState {
   const lobby = getLobby(lobbyId);
-  getPlayerInRunningGame(lobby, playerId).position = parseLngLat(rawPosition);
+  requireStatus(lobby, 'hiding', 'seeking');
+  getPlayer(lobby, playerId).position = parseLngLat(rawPosition);
   return lobby;
 }
 
-export function setHidingSpot(lobbyId: string, playerId: string, rawHidingSpot: unknown): void {
-  getPlayerInRunningGame(getLobby(lobbyId), playerId);
+export function setHidingSpot(lobbyId: string, playerId: string, rawHidingSpot: unknown): LobbyState {
+  const lobby = getLobby(lobbyId);
+  const player = getPlayer(lobby, playerId);
   // Gesperrt, sonst könnte man das Versteck nach einer Frage einfach verschieben
-  if (hidingSpots.has(playerId)) throw new LobbyError('Dein Versteck ist bereits gesetzt.');
+  if (player.hasHidingSpot) throw new LobbyError('Dein Versteck ist bereits gesetzt.');
+  requireStatus(lobby, 'hiding');
+
   hidingSpots.set(playerId, parseLngLat(rawHidingSpot));
+  player.hasHidingSpot = true;
+  advancePhase(lobby);
+  return lobby;
+}
+
+export function guess(
+  lobbyId: string,
+  playerId: string,
+  rawPosition: unknown,
+): { lobby: LobbyState; foundPlayerNames: string[]; lives: number } {
+  const lobby = getLobby(lobbyId);
+  requireStatus(lobby, 'seeking');
+  const player = getPlayer(lobby, playerId);
+  requireActive(player);
+  const position = parseLngLat(rawPosition);
+
+  // Ein Tipp kann mehrere Verstecke treffen, wenn sie nah beieinander liegen
+  const found = lobby.players.filter((other) => {
+    const hidingSpot = hidingSpots.get(other.id);
+    return (
+      other.id !== playerId &&
+      !other.eliminated &&
+      hidingSpot !== undefined &&
+      distanceMeters(position, hidingSpot) <= lobby.guessRadiusMeters
+    );
+  });
+
+  if (found.length > 0) {
+    for (const other of found) other.eliminated = true;
+    player.lives = MAX_LIVES;
+  } else {
+    player.lives -= 1;
+    if (player.lives === 0) player.eliminated = true;
+  }
+
+  const foundPlayerNames = found.map((other) => other.name);
+  lobby.guesses.push({ playerName: player.name, position, foundPlayerNames });
+  advancePhase(lobby);
+  return { lobby, foundPlayerNames, lives: player.lives };
+}
+
+/** Für Fragen: fragende Person und die Verstecke aller anderen, die noch im Spiel sind */
+export function getQuestionContext(lobbyId: string, askerId: string): { asker: Player; otherHidingSpots: LngLat[] } {
+  const lobby = getLobby(lobbyId);
+  requireStatus(lobby, 'seeking');
+  const asker = getPlayer(lobby, askerId);
+  requireActive(asker);
+
+  const otherHidingSpots = lobby.players
+    .filter((player) => player.id !== askerId && !player.eliminated)
+    .map((player) => hidingSpots.get(player.id))
+    .filter((hidingSpot) => hidingSpot !== undefined);
+  if (otherHidingSpots.length === 0) throw new LobbyError('Es gibt keine Verstecke mehr zu suchen.');
+  return { asker, otherHidingSpots };
 }
