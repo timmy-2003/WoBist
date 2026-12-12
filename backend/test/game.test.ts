@@ -41,6 +41,8 @@ test('ganze Runde: verstecken, fragen, tippen, gewinnen, neu starten', (t) => {
   const radar = answerQuestion(LOBBY, 'a', { type: 'radar', radiusMeters: 5000 });
   assert.deepEqual(radar.answer, { type: 'radar', center: STEPHANSDOM, radiusMeters: 5000, within: true });
   assert.equal(radar.hidingSpotCount, 2);
+  assert.equal(answerQuestion(LOBBY, 'a', { type: 'radar', radiusMeters: 250 }).answer.type, 'radar');
+  assert.throws(() => answerQuestion(LOBBY, 'a', { type: 'radar', radiusMeters: 300 }), /Radius/);
   const thermometer = answerQuestion(LOBBY, 'a', { type: 'thermometer', pointA: RIESENRAD, pointB: STEPHANSDOM });
   assert.equal(thermometer.answer.type === 'thermometer' && thermometer.answer.closer, 'A');
   assert.throws(() => answerQuestion(LOBBY, 'a', { type: 'gibtsnicht' }), /Diese Frage gibt es nicht/);

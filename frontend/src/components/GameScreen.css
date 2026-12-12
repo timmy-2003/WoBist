@@ -1,6 +1,6 @@
 /* Spielaktionen und Fragen im gemeinsamen Weiß-/Limetten-Theme. */
 .game-action-panel.map-controls {
-  top: 118px; bottom: auto; left: 26px; right: auto; margin: 0;
+  top: 118px; bottom: auto; left: max(26px, env(safe-area-inset-left)); right: auto; margin: 0;
   width: 360px; max-width: calc(100% - 120px); max-height: calc(100% - 150px);
   gap: 14px; padding: 22px; border: 2px solid #fff; border-radius: 24px;
   background: #fffffff5; color: #172431; box-shadow: 0 12px 40px #19374629;
@@ -55,7 +55,12 @@
 .question-notice { background: #eff6e2; color: #547236; }
 .question-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 650px) {
-  .game-action-panel.map-controls { top: auto; bottom: 24px; left: 14px; width: calc(100% - 86px); max-width: none; max-height: 54%; padding: 16px; border-radius: 20px; gap: 12px; }
+  /* Volle Breite; endet unter den Werkzeugen rechts oben (bis ca. 225 px) */
+  .game-action-panel.map-controls {
+    top: auto; bottom: calc(24px + env(safe-area-inset-bottom)); left: 14px; right: 14px; width: auto; max-width: none;
+    max-height: min(54%, calc(100% - 252px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    padding: 16px; border-radius: 20px; gap: 12px;
+  }
   .game-action-panel .map-controls-status > strong { font-size: 17px; }
   .question-prompt { font-size: 14px; }
   .game-action-panel .map-controls-buttons { flex-wrap: wrap; }

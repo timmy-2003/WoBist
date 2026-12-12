@@ -18,6 +18,12 @@ body,
   height: 100%;
 }
 
+/* viewport-fit=cover (index.html): Die Seite reicht bis unter Notch und Home-Leiste.
+   Außerhalb des Spiels rückt der Inhalt aus diesen Bereichen heraus. */
+.app:not(.app--playing) {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
 .app-header {
   display: flex;
   align-items: center;
@@ -31,11 +37,6 @@ body,
   font-size: 1.25rem;
 }
 
-.header-info {
-  font-size: 0.85rem;
-  color: #666;
-}
-
 /* Spiel: Karte mit Bedienleiste darüber */
 
 .game {
@@ -47,6 +48,8 @@ body,
 
 /* Vienna Isometric City Quest: map fills the viewport, controls float above it. */
 .app--playing { background: #e5ddcb; color: #172431; }
+/* Ränder (Statusleiste, Browserleiste, Überscrollen) in Kartenfarbe statt weiß */
+body:has(.app--playing) { background: #e5ddcb; }
 .app--playing > .app-header { display: none; }
 .game-map-screen {
   --map-accent: #d0ff20;
@@ -60,7 +63,7 @@ body,
 }
 .game-map { position: absolute; inset: 0; }
 .map-vignette { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 45%, #17344930 100%); }
-.map-hud { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: start; gap: 24px; padding: 22px 26px; pointer-events: none; }
+.map-hud { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: start; gap: 24px; padding: max(22px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-right)) 22px max(26px, env(safe-area-inset-left)); pointer-events: none; }
 .map-hud button, .map-session { pointer-events: auto; }
 .map-icon-button, .map-players-button {
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
@@ -89,18 +92,18 @@ body,
 .map-live > span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .map-hud-actions { display: flex; gap: 14px; }
 .map-players-button { gap: 10px; padding-inline: 18px; font-size: 23px; font-weight: 850; }
-.map-tools { display: flex; flex-direction: column; gap: 12px; position: absolute; right: 26px; bottom: 196px; z-index: 4; }
+.map-tools { display: flex; flex-direction: column; gap: 12px; position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: 196px; z-index: 4; }
 .map-tools .map-icon-button { position: relative; width: 58px; height: 58px; }
 .map-tools .is-active { background: #d0ff20; border-color: #e8ff98; }
 .map-tool-badge { position: absolute; right: 3px; bottom: 3px; padding: 1px 3px; border-radius: 4px; background: #172431; color: #fff; font-size: 8px; line-height: 1.2; }
 .map-gesture-hint { position: absolute; z-index: 3; bottom: 44px; left: 50%; transform: translateX(-50%); margin: 0; padding: 7px 12px; border-radius: 20px; color: #21323f; background: #ffffffe0; font-size: 11px; white-space: nowrap; pointer-events: none; }
-.game-map-screen .maplibregl-ctrl-bottom-right { bottom: 60px; right: 16px; }
+.game-map-screen .maplibregl-ctrl-bottom-right { bottom: 60px; right: max(16px, env(safe-area-inset-right)); }
 .game-map-screen .maplibregl-ctrl-group { overflow: hidden; border: 2px solid white; border-radius: 18px; background: #fafbf8; box-shadow: 0 4px 0 #1224321c, 0 8px 24px #172c3930; }
 .game-map-screen .maplibregl-ctrl-group button { width: 54px; height: 54px; padding: 0; border-radius: 0; background-color: #fafbf8; }
 .game-map-screen .maplibregl-ctrl-group button:hover { background-color: #f0ffc1; }
 .game-map-screen .maplibregl-ctrl-group button + button { border-top: 1px solid #d5d9d7; }
 .game-map-screen .maplibregl-ctrl-icon { background-size: 32px; }
-.game-map-screen .maplibregl-ctrl-bottom-left { left: 20px; bottom: 4px; }
+.game-map-screen .maplibregl-ctrl-bottom-left { left: max(20px, env(safe-area-inset-left)); bottom: max(4px, env(safe-area-inset-bottom)); }
 .game-map-screen .maplibregl-ctrl-attrib { background: #fffffff0; color: #283c49; border-radius: 10px; font-size: 10px; box-shadow: 0 2px 6px #152b391c; }
 .game-map-screen .maplibregl-ctrl-attrib a { color: #283c49; }
 .game-map-screen button:focus-visible, .game-map-screen input:focus-visible, .game-map-screen .maplibregl-canvas:focus-visible { outline: 3px solid #90b200; outline-offset: 3px; }
@@ -116,7 +119,6 @@ body,
 .map-drawer-action { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 14px; border: 1px solid #e6e9df; border-radius: 14px; background: #f0f1ed; color: #172431; font-size: 13px; text-align: left; }
 .map-drawer-action > svg { width: 21px; height: 21px; }
 .map-drawer-action > svg:last-child:not(:first-child) { margin-left: auto; }
-.map-drawer-action--primary { background: #d0ff20; border-color: #c4ee18; box-shadow: 0 3px 0 #96b80e; }
 .map-drawer-action:hover { filter: brightness(0.97); }
 .map-roster { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; }
 .map-roster li { display: flex; align-items: center; gap: 12px; padding: 9px; border-radius: 14px; background: #f0f2e9; }
@@ -137,7 +139,7 @@ body,
   .map-gesture-hint { display: none; }
 }
 @media (max-width: 650px) {
-  .map-hud { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; padding: 14px; }
+  .map-hud { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; padding: calc(14px + env(safe-area-inset-top)) 14px 14px; }
   .map-icon-button, .map-players-button { height: 44px; min-width: 44px; padding: 9px; border-radius: 14px; }
   .game-map-screen svg { width: 23px; height: 23px; }
   .map-session { min-height: 72px; margin-top: -14px; border-radius: 0 0 24px 24px; }
@@ -148,13 +150,14 @@ body,
   .map-hud-actions { gap: 8px; }
   .map-players-button { gap: 5px; padding-inline: 10px; font-size: 17px; }
   .map-players-button svg { width: 20px; }
-  .map-tools { right: 14px; bottom: 160px; gap: 10px; }
+  /* Werkzeuge und Zoom rechts oben untereinander, damit das Aktions-Panel unten die volle Breite hat */
+  .map-tools { top: calc(70px + env(safe-area-inset-top)); bottom: auto; right: 14px; gap: 10px; }
   .map-tools .map-icon-button { width: 46px; height: 46px; }
-  .game-map-screen .maplibregl-ctrl-bottom-right { right: 4px; bottom: 42px; }
+  .game-map-screen .maplibregl-ctrl-bottom-right { top: calc(126px + env(safe-area-inset-top)); bottom: auto; right: 4px; }
   .game-map-screen .maplibregl-ctrl-group { border-radius: 14px; }
   .game-map-screen .maplibregl-ctrl-group button { width: 42px; height: 46px; }
-  .game-map-screen .maplibregl-ctrl-bottom-left { left: 8px; bottom: 3px; }
-  .map-drawer, .map-drawer--menu { top: 92px; left: 14px; right: auto; width: calc(100% - 28px); max-width: none; max-height: calc(100% - 160px); border-radius: 22px; padding: 20px; }
+  .game-map-screen .maplibregl-ctrl-bottom-left { left: 8px; bottom: calc(3px + env(safe-area-inset-bottom)); }
+  .map-drawer, .map-drawer--menu { top: calc(92px + env(safe-area-inset-top)); left: 14px; right: auto; width: calc(100% - 28px); max-width: none; max-height: calc(100% - 160px); border-radius: 22px; padding: 20px; }
 }
 @media (max-width: 370px) {
   .map-hud { gap: 7px; padding-inline: 10px; }

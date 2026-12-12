@@ -3,7 +3,7 @@ import { nearestDistanceMeters } from '../geo.ts';
 import { LobbyError } from '../lobby/lobbies.ts';
 import type { QuestionHandler } from './types.ts';
 
-const RADAR_RADII: readonly number[] = [500, 1000, 2000, 5000] satisfies RadarRadius[];
+const RADAR_RADII: readonly number[] = [250, 500, 1000, 2000, 5000] satisfies RadarRadius[];
 
 /** Liegt ein Versteck innerhalb des Radius um meine aktuelle Position? */
 export const answerRadar: QuestionHandler<'radar'> = ({ radiusMeters }, { asker, otherHidingSpots }) => {

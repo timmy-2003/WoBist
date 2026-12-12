@@ -3,7 +3,7 @@ import type { RadarRadius } from '../../../shared/socket-events.ts';
 import { formatDistance } from '../lib/geo.ts';
 import type { QuestionFormProps, QuestionUi } from './types.ts';
 
-const RADAR_RADII: RadarRadius[] = [500, 1000, 2000, 5000];
+const RADAR_RADII: RadarRadius[] = [250, 500, 1000, 2000, 5000];
 
 function RadarForm({ onAsk }: QuestionFormProps) {
   const [radius, setRadius] = useState<RadarRadius>(1000);
