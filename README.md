@@ -49,6 +49,11 @@ Node.js mit Express, Socket.IO und SQLite (`node:sqlite`)
 
 ### Geodaten
 
+Die Spielkarte zeigt Wien in einer isometrischen Vollbildansicht. Gebäude
+werden aus OpenFreeMap-Grundrissen mit verfügbaren Höhen als einfache
+3D-Volumen dargestellt. Stilisierte Parkbäume und Kartenbeschriftungen lassen
+sich in den Karteneinstellungen ein- und ausschalten.
+
 Geodaten mit Overpass: https://overpass-turbo.eu/
 
 ```

@@ -114,6 +114,7 @@ export default function App() {
         onSetHidingSpot={setHidingSpot}
         onGuess={guess}
         onAsk={askQuestion}
+        onLeave={leaveLobby}
       />
     );
   } else if (session) {
@@ -133,7 +134,7 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={`app${session && session.lobby.status !== 'waiting' ? ' app--playing' : ''}`}>
       <header className="app-header">
         <h1>Wo (b)ist?</h1>
         <span className="header-info">

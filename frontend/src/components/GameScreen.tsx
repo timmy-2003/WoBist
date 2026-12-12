@@ -41,6 +41,7 @@ interface Message {
 }
 
 interface GameScreenProps {
+  onLeave: () => void;
   lobby: LobbyState;
   playerId: string;
   hidingSpot: LngLat | null;
@@ -60,6 +61,7 @@ function describeGuess(result: Extract<GuessResult, { ok: true }>): string {
 }
 
 export default function GameScreen({
+  onLeave,
   lobby,
   playerId,
   hidingSpot,
@@ -270,7 +272,7 @@ export default function GameScreen({
 
   return (
     <div className="game">
-      <GameMap points={points} areas={areas} onPick={pickMode || questionPick ? handlePick : null} />
+      <GameMap lobby={lobby} playerId={playerId} onLeave={onLeave} points={points} areas={areas} onPick={pickMode || questionPick ? handlePick : null} />
 
       <div className="map-controls">
         {controls}

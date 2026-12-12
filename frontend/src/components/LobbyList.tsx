@@ -1,4 +1,5 @@
 import type { LobbySummary } from '../../../shared/socket-events.ts';
+import LobbyScene from './LobbyScene.tsx';
 
 interface LobbyListProps {
   lobbies: LobbySummary[];
@@ -6,33 +7,30 @@ interface LobbyListProps {
   notice: string | null;
   onSelect: (lobbyId: string) => void;
 }
-
 export default function LobbyList({ lobbies, connected, notice, onSelect }: LobbyListProps) {
+  const available = lobbies.filter((lobby) => lobby.status === 'waiting').length;
   return (
-    <main className="screen">
-      <h2>Lobby wählen</h2>
-      {notice && <p className="notice">{notice}</p>}
-      {!connected && <p className="hint">Verbinde mit dem Server …</p>}
-
-      <ul className="lobby-list">
-        {lobbies.map((lobby) => {
-          const running = lobby.status !== 'waiting';
-          return (
-            <li key={lobby.id} className="lobby-card">
-              <div>
-                <strong>{lobby.name}</strong>
-                <span className="hint">
-                  {lobby.playerCount} {lobby.playerCount === 1 ? 'Spieler*in' : 'Spieler*innen'}
-                  {running && ' · Spiel läuft'}
-                </span>
-              </div>
-              <button type="button" disabled={running || !connected} onClick={() => onSelect(lobby.id)}>
-                Beitreten
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+    <main className="lobby-page">
+      <section className="lobby-hero">
+        <div><span className="lobby-eyebrow">DAS STADTSPIEL IN WIEN</span><h2>Deine Stadt.<br />Dein Versteck.<span className="lobby-title-line" /></h2><p>Entdecke Wien, stelle clevere Fragen und finde die anderen. Dein nächstes Abenteuer beginnt hier.</p><span className="lobby-hero-tag">Gemeinsam spielen. Wien entdecken.</span></div>
+        <LobbyScene />
+      </section>
+      <section className="lobby-board" aria-labelledby="lobby-heading">
+        <div className="lobby-section-heading"><div><span className="lobby-eyebrow">ZUSAMMEN AUF ENTDECKUNG</span><h2 id="lobby-heading">Wähle deine Lobby</h2></div><span className="lobby-count">{available} {available === 1 ? 'Lobby verfügbar' : 'Lobbies verfügbar'}</span></div>
+        {notice && <p className="notice" role="status">{notice}</p>}
+        {!connected && <p className="hint" role="status">Verbinde mit dem Server …</p>}
+        <ul className="lobby-grid">
+          {lobbies.map((lobby, index) => {
+            const running = lobby.status !== 'waiting';
+            return <li key={lobby.id} className="lobby-room-card">
+              <div className={`lobby-room-art lobby-room-art--${index % 3}`}><span className="lobby-room-number">0{index + 1}</span><span className={`lobby-state${running ? ' lobby-state--busy' : ''}`}>{running ? 'Spiel läuft' : 'Offen für dich'}</span><span className="lobby-room-symbol" aria-hidden="true">{['⌖', '♧', '♜'][index % 3]}</span></div>
+              <div className="lobby-room-body"><h3>{lobby.name}</h3><p>{lobby.playerCount} {lobby.playerCount === 1 ? 'Spieler*in' : 'Spieler*innen'} in der Lobby</p><button type="button" disabled={running || !connected} onClick={() => onSelect(lobby.id)}>{running ? 'Bereits gestartet' : 'Beitreten'}<span aria-hidden="true">↗</span></button></div>
+            </li>;
+          })}
+        </ul>
+        {connected && lobbies.length === 0 && <p className="hint">Aktuell sind keine Lobbies verfügbar.</p>}
+      </section>
+      <p className="lobby-footer-note">Ein Versteck. Clevere Fragen. Ganz Wien als Spielfeld.</p>
     </main>
   );
 }
