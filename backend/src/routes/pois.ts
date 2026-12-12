@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { PoiGroup } from '../../../shared/questions.ts';
 import { searchPois, summarizePoi } from '../geodata/index.ts';
 
-const POI_GROUPS: readonly string[] = ['sight', 'historic', 'school', 'food'] satisfies PoiGroup[];
+const POI_GROUPS: readonly string[] = ['sight', 'historic', 'school', 'food', 'transport'] satisfies PoiGroup[];
 const MIN_QUERY_LENGTH = 2;
 
 export const poisRouter = Router();

@@ -29,6 +29,11 @@ insertPoi.run(2, 'cafe', 'food', 'Café Central', '{"addr:street":"Herrengasse"}
 insertPoi.run(3, 'fast_food', 'food', "McDonald's", '{"addr:street":"Handelskai"}', 48.2311, 16.3869);
 insertPoi.run(4, 'fast_food', 'food', "McDonald's", '{}', 48.1980, 16.3480);
 insertPoi.run(5, 'museum', 'sight', 'Central Museum 100% echt', '{}', 48.2000, 16.3600);
+// Haltestellen kommen aus einer anderen Quelle, Linien mit ';' getrennt wie im Import
+db.prepare(
+  `INSERT INTO pois (source, external_id, category, category_group, name, tags, lat, lng)
+   VALUES ('wiener_linien', ?, ?, 'transport', ?, ?, ?, ?)`,
+).run('60200627', 'subway', 'Stephansplatz', '{"lines":"U1;U3","modes":"ptMetro"}', 48.2083, 16.3721);
 
 const STEPHANSDOM = { lng: 16.3725, lat: 48.2085 };
 
@@ -74,7 +79,18 @@ test('summarizePoi mit und ohne Straße', () => {
     category: 'cafe',
     categoryGroup: 'food',
     street: 'Herrengasse',
+    lines: [],
     position: { lat: 48.2104, lng: 16.3655 },
   });
   assert.equal(getPoi(999_999), null);
+});
+
+test('Haltestellen: Gruppe transport, Linien statt Straße', () => {
+  const [station] = searchPois('stephansplatz', 'transport').map(summarizePoi);
+  assert.equal(station.name, 'Stephansplatz');
+  assert.equal(station.category, 'subway');
+  assert.equal(station.categoryGroup, 'transport');
+  assert.equal(station.street, null);
+  assert.deepEqual(station.lines, ['U1', 'U3']);
+  assert.equal(searchPois('stephansplatz', 'sight').length, 0);
 });

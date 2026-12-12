@@ -14,6 +14,10 @@ const insertPoi = db.prepare(
 );
 insertPoi.run(1, 'cafe', 'food', 'Café Central', '{"addr:street":"Herrengasse"}', 48.2104, 16.3655);
 insertPoi.run(2, 'museum', 'sight', 'Central Museum', '{}', 48.2, 16.36);
+db.prepare(
+  `INSERT INTO pois (source, external_id, category, category_group, name, tags, lat, lng)
+   VALUES ('wiener_linien', '1', 'tram', 'transport', 'Centralfriedhof', '{"lines":"6;71"}', 48.15, 16.44)`,
+).run();
 
 let server: Server;
 let baseUrl: string;
@@ -34,13 +38,14 @@ const search = async (params: string): Promise<PoiSummary[]> => {
 
 test('GET /api/pois sucht nach Namen und liefert PoiSummary', async () => {
   const results = await search('q=central');
-  assert.deepEqual(results.map((poi) => poi.name), ['Central Museum', 'Café Central']);
-  assert.deepEqual(results[1], {
-    id: results[1].id,
+  assert.deepEqual(results.map((poi) => poi.name), ['Central Museum', 'Centralfriedhof', 'Café Central']);
+  assert.deepEqual(results[2], {
+    id: results[2].id,
     name: 'Café Central',
     category: 'cafe',
     categoryGroup: 'food',
     street: 'Herrengasse',
+    lines: [],
     position: { lat: 48.2104, lng: 16.3655 },
   });
   assert.equal(JSON.stringify(results).includes('tags'), false, 'alle OSM-Tags bleiben im Backend');
@@ -48,7 +53,9 @@ test('GET /api/pois sucht nach Namen und liefert PoiSummary', async () => {
 
 test('GET /api/pois: Gruppe filtert, unbekannte Gruppe wird ignoriert', async () => {
   assert.deepEqual((await search('q=central&group=food')).map((poi) => poi.name), ['Café Central']);
-  assert.equal((await search('q=central&group=gibtsnicht')).length, 2);
+  const stations = await search('q=central&group=transport');
+  assert.deepEqual(stations.map((poi) => [poi.name, poi.lines]), [['Centralfriedhof', ['6', '71']]]);
+  assert.equal((await search('q=central&group=gibtsnicht')).length, 3);
 });
 
 test('GET /api/pois: unter 2 Zeichen keine Suche', async () => {

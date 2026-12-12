@@ -139,6 +139,8 @@ export function summarizePoi(poi: Poi): PoiSummary {
     category: poi.category,
     categoryGroup: poi.categoryGroup,
     street: poi.tags['addr:street'] ?? null,
+    // Haltestellen-Import speichert Listen mit ';' getrennt
+    lines: poi.tags.lines ? poi.tags.lines.split(';').filter(Boolean) : [],
     position: poi.position,
   };
 }
