@@ -93,8 +93,6 @@ body,
 .map-tools .map-icon-button { position: relative; width: 58px; height: 58px; }
 .map-tools .is-active { background: #d0ff20; border-color: #e8ff98; }
 .map-tool-badge { position: absolute; right: 3px; bottom: 3px; padding: 1px 3px; border-radius: 4px; background: #172431; color: #fff; font-size: 8px; line-height: 1.2; }
-.map-place-pill { display: flex; align-items: center; gap: 10px; position: absolute; z-index: 4; left: 26px; bottom: 40px; padding: 14px 22px 14px 17px; border: 1px solid #ffffff45; border-radius: 40px; background: #172b3de8; color: #fff; box-shadow: 0 6px 24px #102f422b; font-size: 18px; font-weight: 800; }
-.map-place-pill svg { width: 25px; height: 29px; }
 .map-gesture-hint { position: absolute; z-index: 3; bottom: 44px; left: 50%; transform: translateX(-50%); margin: 0; padding: 7px 12px; border-radius: 20px; color: #21323f; background: #ffffffe0; font-size: 11px; white-space: nowrap; pointer-events: none; }
 .game-map-screen .maplibregl-ctrl-bottom-right { bottom: 60px; right: 16px; }
 .game-map-screen .maplibregl-ctrl-group { overflow: hidden; border: 2px solid white; border-radius: 18px; background: #fafbf8; box-shadow: 0 4px 0 #1224321c, 0 8px 24px #172c3930; }
@@ -120,14 +118,6 @@ body,
 .map-drawer-action > svg:last-child:not(:first-child) { margin-left: auto; }
 .map-drawer-action--primary { background: #d0ff20; border-color: #c4ee18; box-shadow: 0 3px 0 #96b80e; }
 .map-drawer-action:hover { filter: brightness(0.97); }
-.map-perspective-choice { display: flex; gap: 5px; padding: 5px; border-radius: 15px; background: #edeFE8; }
-.map-perspective-choice button { flex: 1; padding: 11px 6px; border-radius: 11px; background: transparent; color: #5a6565; font-size: 12px; }
-.map-perspective-choice .is-selected { color: #172431; background: #d0ff20; box-shadow: 0 2px 4px #73800a20; }
-.map-setting { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 20px 0; border-bottom: 1px solid #e3e7dd; }
-.map-setting > span { display: flex; flex-direction: column; gap: 5px; }
-.map-setting strong { font-size: 12px; }
-.map-setting small { color: #788078; font-size: 10px; }
-.map-setting input { width: 19px; height: 19px; flex-shrink: 0; accent-color: #96bd08; cursor: pointer; }
 .map-roster { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; }
 .map-roster li { display: flex; align-items: center; gap: 12px; padding: 9px; border-radius: 14px; background: #f0f2e9; }
 .map-roster strong { overflow-wrap: anywhere; font-size: 14px; }
@@ -164,8 +154,6 @@ body,
   .game-map-screen .maplibregl-ctrl-group { border-radius: 14px; }
   .game-map-screen .maplibregl-ctrl-group button { width: 42px; height: 46px; }
   .game-map-screen .maplibregl-ctrl-bottom-left { left: 8px; bottom: 3px; }
-  .map-place-pill { bottom: 70px; left: 14px; padding: 11px 16px 11px 12px; gap: 7px; font-size: 14px; }
-  .map-place-pill svg { width: 20px; height: 24px; }
   .map-drawer, .map-drawer--menu { top: 92px; left: 14px; right: auto; width: calc(100% - 28px); max-width: none; max-height: calc(100% - 160px); border-radius: 22px; padding: 20px; }
 }
 @media (max-width: 370px) {
