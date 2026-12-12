@@ -63,6 +63,11 @@ body,
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
 }
 
+.map-controls-phase {
+  margin: 0;
+  font-weight: 600;
+}
+
 .map-controls-hint {
   margin: 0;
   font-size: 0.9rem;
@@ -203,6 +208,11 @@ input {
   padding: 0.75rem;
   border-radius: 0.5rem;
   background: #f3f3f3;
+}
+
+.player-list li.player--eliminated {
+  color: #888;
+  text-decoration: line-through;
 }
 
 .join-form {

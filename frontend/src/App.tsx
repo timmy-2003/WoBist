@@ -3,6 +3,7 @@ import type { LngLat, LobbyState, LobbySummary } from '../../shared/socket-event
 import GameMap from './components/GameMap.tsx';
 import JoinLobby from './components/JoinLobby.tsx';
 import LobbyList from './components/LobbyList.tsx';
+import RoundResult from './components/RoundResult.tsx';
 import WaitingRoom from './components/WaitingRoom.tsx';
 import { socket } from './lib/socket.ts';
 
@@ -30,7 +31,12 @@ export default function App() {
       setNotice('Die Verbindung zum Server wurde unterbrochen. Bitte tritt erneut einer Lobby bei.');
     };
     const onLobbyUpdate = (lobby: LobbyState) =>
-      setSession((current) => (current && current.lobby.id === lobby.id ? { ...current, lobby } : current));
+      setSession((current) => {
+        if (!current || current.lobby.id !== lobby.id) return current;
+        // Zurück im Warteraum heißt neue Runde: Das alte Versteck gilt nicht mehr
+        const hidingSpot = lobby.status === 'waiting' ? null : current.hidingSpot;
+        return { ...current, lobby, hidingSpot };
+      });
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
@@ -64,6 +70,11 @@ export default function App() {
     return result.ok ? null : result.error;
   };
 
+  const restartGame = async (): Promise<string | null> => {
+    const result = await socket.emitWithAck('game:restart');
+    return result.ok ? null : result.error;
+  };
+
   const setPosition = async (position: LngLat): Promise<string | null> => {
     const result = await socket.emitWithAck('player:setPosition', position);
     return result.ok ? null : result.error;
@@ -85,9 +96,15 @@ export default function App() {
   const selectedLobby = lobbies.find((lobby) => lobby.id === selectedLobbyId);
 
   let content;
-  if (session?.lobby.status === 'running') {
+  const status = session?.lobby.status;
+  if (session && status === 'finished') {
+    content = (
+      <RoundResult lobby={session.lobby} playerId={session.playerId} onRestart={restartGame} onLeave={leaveLobby} />
+    );
+  } else if (session && (status === 'hiding' || status === 'running')) {
     content = (
       <GameMap
+        status={status}
         players={session.lobby.players}
         playerId={session.playerId}
         hidingSpot={session.hidingSpot}

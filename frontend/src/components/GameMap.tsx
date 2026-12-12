@@ -25,6 +25,8 @@ const PLACEMENT_LABELS: Record<PlacementTarget, string> = {
 };
 
 interface GameMapProps {
+  /** Versteckphase oder Suchphase */
+  status: 'hiding' | 'running';
   players: Player[];
   playerId: string;
   hidingSpot: LngLat | null;
@@ -45,7 +47,25 @@ function createMarkerElement(label: string, variant: 'own' | 'other' | 'hiding-s
   return element;
 }
 
-export default function GameMap({ players, playerId, hidingSpot, onSetPosition, onSetHidingSpot }: GameMapProps) {
+function phaseText(status: GameMapProps['status'], players: Player[], hidingSpot: LngLat | null): string {
+  if (status === 'running') {
+    const remaining = players.filter((player) => !player.eliminated).length;
+    return `Suchphase · ${remaining} von ${players.length} noch unentdeckt`;
+  }
+
+  const hidden = players.filter((player) => player.hasHidingSpot).length;
+  const progress = `${hidden} von ${players.length} versteckt`;
+  return hidingSpot ? `Warte auf die anderen · ${progress}` : `Versteckphase · Wähle dein Versteck · ${progress}`;
+}
+
+export default function GameMap({
+  status,
+  players,
+  playerId,
+  hidingSpot,
+  onSetPosition,
+  onSetHidingSpot,
+}: GameMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [placing, setPlacing] = useState<PlacementTarget | null>(null);
@@ -112,6 +132,11 @@ export default function GameMap({ players, playerId, hidingSpot, onSetPosition, 
     return () => markers.forEach((marker) => marker.remove());
   }, [players, playerId, hidingSpot]);
 
+  // Endet die Versteckphase, während man gerade ein Versteck platziert, den Setz-Modus beenden
+  useEffect(() => {
+    if (status !== 'hiding') setPlacing((current) => (current === 'hidingSpot' ? null : current));
+  }, [status]);
+
   const togglePlacing = (target: PlacementTarget) => {
     setError(null);
     setPlacing((current) => (current === target ? null : target));
@@ -122,17 +147,20 @@ export default function GameMap({ players, playerId, hidingSpot, onSetPosition, 
       <div ref={containerRef} className="game-map" />
 
       <div className="map-controls">
+        <p className="map-controls-phase">{phaseText(status, players, hidingSpot)}</p>
         {placing && <p className="map-controls-hint">Tippe auf die Karte, um {PLACEMENT_LABELS[placing]} zu setzen.</p>}
         {error && <p className="error">{error}</p>}
         <div className="map-controls-buttons">
-          <button
-            type="button"
-            className={placing === 'hidingSpot' ? '' : 'secondary'}
-            disabled={hidingSpot !== null}
-            onClick={() => togglePlacing('hidingSpot')}
-          >
-            {hidingSpot ? 'Versteck gesetzt' : 'Versteck setzen'}
-          </button>
+          {status === 'hiding' && (
+            <button
+              type="button"
+              className={placing === 'hidingSpot' ? '' : 'secondary'}
+              disabled={hidingSpot !== null}
+              onClick={() => togglePlacing('hidingSpot')}
+            >
+              {hidingSpot ? 'Versteck gesetzt' : 'Versteck setzen'}
+            </button>
+          )}
           <button
             type="button"
             className={placing === 'position' ? '' : 'secondary'}

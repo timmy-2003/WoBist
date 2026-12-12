@@ -1,26 +1,76 @@
 import type { LngLat, LobbyState, LobbySummary, Player } from '../../../shared/socket-events.ts';
 
 // Lobbies liegen vorerst nur im Arbeitsspeicher und sind nach einem Neustart leer.
+// Ablauf einer Runde: waiting → hiding → running → finished → (restart) waiting
 
 const MAX_NAME_LENGTH = 20;
 const DEFAULT_LOBBY_NAMES = ['Innere Stadt', 'Prater', 'Schönbrunn'];
 
 export class LobbyError extends Error {}
 
-const lobbies = new Map<string, LobbyState>(
+interface Lobby extends LobbyState {
+  /** Verstecke, Schlüssel ist die Spieler-ID. Gehen nie an die Clients. */
+  hidingSpots: Map<string, LngLat>;
+  /** Anzahl Spieler*innen beim Start der Suchphase; eine Runde allein endet nie (zum Testen) */
+  playersAtStart: number;
+}
+
+const lobbies = new Map<string, Lobby>(
   DEFAULT_LOBBY_NAMES.map((name, index) => {
     const id = `lobby-${index + 1}`;
-    return [id, { id, name, status: 'waiting', players: [] }];
+    return [
+      id,
+      { id, name, status: 'waiting', players: [], winnerId: null, hidingSpots: new Map(), playersAtStart: 0 },
+    ];
   }),
 );
 
-// Verstecke getrennt vom LobbyState, denn der geht an alle Spieler*innen. Schlüssel ist die Spieler-ID.
-const hidingSpots = new Map<string, LngLat>();
-
-function getLobby(lobbyId: string): LobbyState {
+function getLobby(lobbyId: string): Lobby {
   const lobby = lobbies.get(lobbyId);
   if (!lobby) throw new LobbyError('Diese Lobby gibt es nicht.');
   return lobby;
+}
+
+/** Öffentlicher Zustand ohne Verstecke, für `lobby:update` */
+function toState({ id, name, status, players, winnerId }: Lobby): LobbyState {
+  return { id, name, status, players, winnerId };
+}
+
+function resetRound(lobby: Lobby): void {
+  lobby.status = 'waiting';
+  lobby.winnerId = null;
+  lobby.hidingSpots.clear();
+  lobby.playersAtStart = 0;
+  for (const player of lobby.players) {
+    player.position = null;
+    player.hasHidingSpot = false;
+    player.eliminated = false;
+  }
+}
+
+/**
+ * Prüft nach jeder Änderung, ob die nächste Phase beginnt:
+ * Versteckphase → Suchphase, wenn alle ein Versteck haben;
+ * Suchphase → Ende, wenn nur noch eine Person unentdeckt ist.
+ */
+function advanceRound(lobby: Lobby): void {
+  if (lobby.players.length === 0) {
+    resetRound(lobby);
+    return;
+  }
+
+  if (lobby.status === 'hiding' && lobby.players.every((player) => player.hasHidingSpot)) {
+    lobby.status = 'running';
+    lobby.playersAtStart = lobby.players.length;
+  }
+
+  if (lobby.status === 'running' && lobby.playersAtStart > 1) {
+    const remaining = lobby.players.filter((player) => !player.eliminated);
+    if (remaining.length <= 1) {
+      lobby.status = 'finished';
+      lobby.winnerId = remaining[0]?.id ?? null;
+    }
+  }
 }
 
 export function listLobbies(): LobbySummary[] {
@@ -40,37 +90,43 @@ export function joinLobby(lobbyId: string, playerId: string, rawName: unknown): 
   if (name.length > MAX_NAME_LENGTH) {
     throw new LobbyError(`Der Name darf höchstens ${MAX_NAME_LENGTH} Zeichen lang sein.`);
   }
-  if (lobby.status === 'running') throw new LobbyError('In dieser Lobby läuft bereits ein Spiel.');
+  if (lobby.status !== 'waiting') throw new LobbyError('In dieser Lobby läuft bereits ein Spiel.');
   if (lobby.players.some((player) => player.name.toLowerCase() === name.toLowerCase())) {
     throw new LobbyError('Dieser Name ist in der Lobby schon vergeben.');
   }
 
-  const player: Player = { id: playerId, name, position: null };
+  const player: Player = { id: playerId, name, position: null, hasHidingSpot: false, eliminated: false };
   lobby.players.push(player);
-  return lobby;
+  return toState(lobby);
 }
 
 export function leaveLobby(lobbyId: string, playerId: string): LobbyState {
   const lobby = getLobby(lobbyId);
   lobby.players = lobby.players.filter((player) => player.id !== playerId);
-  hidingSpots.delete(playerId);
+  lobby.hidingSpots.delete(playerId);
 
-  // Sind alle weg, steht die Lobby wieder für eine neue Runde bereit
-  if (lobby.players.length === 0) lobby.status = 'waiting';
-  return lobby;
+  // Wer geht, kann die Versteckphase beenden (alle Übrigen fertig) oder die Runde (nur noch eine Person)
+  advanceRound(lobby);
+  return toState(lobby);
 }
 
 export function startGame(lobbyId: string): LobbyState {
   const lobby = getLobby(lobbyId);
-  if (lobby.status === 'running') throw new LobbyError('Das Spiel läuft bereits.');
+  if (lobby.status !== 'waiting') throw new LobbyError('Das Spiel läuft bereits.');
 
-  lobby.status = 'running';
-  return lobby;
+  lobby.status = 'hiding';
+  return toState(lobby);
 }
 
-function getPlayerInRunningGame(lobby: LobbyState, playerId: string): Player {
-  if (lobby.status !== 'running') throw new LobbyError('Das Spiel hat noch nicht begonnen.');
+export function restartGame(lobbyId: string): LobbyState {
+  const lobby = getLobby(lobbyId);
+  if (lobby.status !== 'finished') throw new LobbyError('Die Runde ist noch nicht vorbei.');
 
+  resetRound(lobby);
+  return toState(lobby);
+}
+
+function getPlayer(lobby: Lobby, playerId: string): Player {
   const player = lobby.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new LobbyError('Du bist nicht in dieser Lobby.');
   return player;
@@ -92,13 +148,24 @@ function parseLngLat(raw: unknown): LngLat {
 
 export function setPosition(lobbyId: string, playerId: string, rawPosition: unknown): LobbyState {
   const lobby = getLobby(lobbyId);
-  getPlayerInRunningGame(lobby, playerId).position = parseLngLat(rawPosition);
-  return lobby;
+  if (lobby.status !== 'hiding' && lobby.status !== 'running') {
+    throw new LobbyError('Das Spiel hat noch nicht begonnen.');
+  }
+
+  getPlayer(lobby, playerId).position = parseLngLat(rawPosition);
+  return toState(lobby);
 }
 
-export function setHidingSpot(lobbyId: string, playerId: string, rawHidingSpot: unknown): void {
-  getPlayerInRunningGame(getLobby(lobbyId), playerId);
+export function setHidingSpot(lobbyId: string, playerId: string, rawHidingSpot: unknown): LobbyState {
+  const lobby = getLobby(lobbyId);
+  if (lobby.status !== 'hiding') throw new LobbyError('Verstecke können nur in der Versteckphase gesetzt werden.');
+
+  const player = getPlayer(lobby, playerId);
   // Gesperrt, sonst könnte man das Versteck nach einer Frage einfach verschieben
-  if (hidingSpots.has(playerId)) throw new LobbyError('Dein Versteck ist bereits gesetzt.');
-  hidingSpots.set(playerId, parseLngLat(rawHidingSpot));
+  if (player.hasHidingSpot) throw new LobbyError('Dein Versteck ist bereits gesetzt.');
+
+  lobby.hidingSpots.set(playerId, parseLngLat(rawHidingSpot));
+  player.hasHidingSpot = true;
+  advanceRound(lobby);
+  return toState(lobby);
 }
