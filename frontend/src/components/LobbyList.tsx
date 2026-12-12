@@ -16,7 +16,7 @@ export default function LobbyList({ lobbies, connected, notice, onSelect }: Lobb
 
       <ul className="lobby-list">
         {lobbies.map((lobby) => {
-          const running = lobby.status === 'running';
+          const running = lobby.status !== 'waiting';
           return (
             <li key={lobby.id} className="lobby-card">
               <div>

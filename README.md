@@ -114,6 +114,7 @@ Optional kann `backend/.env` angelegt werden; ohne Datei gelten diese Defaults:
 PORT=3000
 CORS_ORIGIN=http://localhost:5173
 DATABASE_PATH=database/wobist.db
+GUESS_RADIUS_METERS=100
 ```
 
 ## Deployment

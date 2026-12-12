@@ -1,6 +1,7 @@
 import type { Server } from 'socket.io';
 import type { ClientToServerEvents, ServerToClientEvents } from '../../../shared/socket-events.ts';
 import {
+  guess,
   joinLobby,
   leaveLobby,
   listLobbies,
@@ -9,6 +10,7 @@ import {
   setPosition,
   startGame,
 } from '../lobby/lobbies.ts';
+import { answerQuestion } from '../questions/questions.ts';
 
 interface SocketData {
   lobbyId?: string;
@@ -95,13 +97,41 @@ export function registerSocketHandlers(io: GameServer): void {
       }
     });
 
-    // Bewusst kein Broadcast: Das Versteck kennen nur der Server und die eigene Person
+    // Die Lobby enthält nur, dass jemand versteckt ist, nicht wo
     socket.on('player:setHidingSpot', (hidingSpot, ack) => {
       if (typeof ack !== 'function') return;
 
       try {
-        setHidingSpot(requireLobbyId(), socket.id, hidingSpot);
+        const lobbyId = requireLobbyId();
+        const lobby = setHidingSpot(lobbyId, socket.id, hidingSpot);
         ack({ ok: true });
+        io.to(room(lobbyId)).emit('lobby:update', lobby);
+        broadcastLobbies();
+      } catch (err) {
+        ack({ ok: false, error: errorMessage(err) });
+      }
+    });
+
+    socket.on('game:guess', (position, ack) => {
+      if (typeof ack !== 'function') return;
+
+      try {
+        const lobbyId = requireLobbyId();
+        const { lobby, foundPlayerNames, lives } = guess(lobbyId, socket.id, position);
+        ack({ ok: true, foundPlayerNames, lives });
+        io.to(room(lobbyId)).emit('lobby:update', lobby);
+        broadcastLobbies();
+      } catch (err) {
+        ack({ ok: false, error: errorMessage(err) });
+      }
+    });
+
+    // Kein Broadcast: Frage und Antwort kennt nur die fragende Person
+    socket.on('question:ask', (question, ack) => {
+      if (typeof ack !== 'function') return;
+
+      try {
+        ack({ ok: true, ...answerQuestion(requireLobbyId(), socket.id, question) });
       } catch (err) {
         ack({ ok: false, error: errorMessage(err) });
       }

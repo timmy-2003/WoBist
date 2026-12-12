@@ -56,8 +56,10 @@ body,
   flex-direction: column;
   gap: 0.5rem;
   max-width: 28rem;
+  max-height: 55%;
   margin: 0 auto;
   padding: 0.75rem;
+  overflow-y: auto;
   border-radius: 0.75rem;
   background: rgb(255 255 255 / 0.95);
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
@@ -77,6 +79,47 @@ body,
   flex: 1;
 }
 
+.map-controls-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lives {
+  color: #b3261e;
+  font-size: 1.25rem;
+  letter-spacing: 0.1rem;
+}
+
+.question-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+select {
+  padding: 0.6rem;
+  border: 1px solid #ccc;
+  border-radius: 0.5rem;
+  background: #fff;
+  font: inherit;
+}
+
+.answer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.5rem 0 0;
+  border-top: 1px solid #ddd;
+  font-size: 0.85rem;
+  list-style: none;
+}
+
+.answer-list .stale {
+  color: #999;
+}
+
 .map-marker {
   width: 1rem;
   height: 1rem;
@@ -91,6 +134,39 @@ body,
 
 .map-marker--other {
   background: #e8590c;
+}
+
+.map-marker--eliminated {
+  background: #adb5bd;
+}
+
+/* Tipps und Thermometer-Punkte kleiner, damit sie Spieler*innen nicht verdecken */
+.map-marker--guess-miss,
+.map-marker--guess-hit,
+.map-marker--thermometer,
+.map-marker--thermometer-closer {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.map-marker--guess-miss {
+  background: #b3261e;
+}
+
+.map-marker--guess-hit {
+  background: #7048e8;
+}
+
+.map-marker--thermometer {
+  background: #868e96;
+}
+
+.map-marker--thermometer-closer {
+  background: #f08c00;
+}
+
+.map-marker--faded {
+  opacity: 0.4;
 }
 
 /* Versteck als Quadrat, damit es nicht mit der eigenen Position verwechselt wird */

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { LngLat, LobbyState, LobbySummary } from '../../shared/socket-events.ts';
-import GameMap from './components/GameMap.tsx';
+import type { LngLat, LobbyState, LobbySummary, Question } from '../../shared/socket-events.ts';
+import GameScreen from './components/GameScreen.tsx';
 import JoinLobby from './components/JoinLobby.tsx';
 import LobbyList from './components/LobbyList.tsx';
 import WaitingRoom from './components/WaitingRoom.tsx';
@@ -77,6 +77,10 @@ export default function App() {
     return null;
   };
 
+  const guess = (position: LngLat) => socket.emitWithAck('game:guess', position);
+
+  const askQuestion = (question: Question) => socket.emitWithAck('question:ask', question);
+
   const selectLobby = (lobbyId: string) => {
     setNotice(null);
     setSelectedLobbyId(lobbyId);
@@ -85,14 +89,17 @@ export default function App() {
   const selectedLobby = lobbies.find((lobby) => lobby.id === selectedLobbyId);
 
   let content;
-  if (session?.lobby.status === 'running') {
+  if (session && session.lobby.status !== 'waiting') {
     content = (
-      <GameMap
-        players={session.lobby.players}
+      <GameScreen
+        lobby={session.lobby}
         playerId={session.playerId}
         hidingSpot={session.hidingSpot}
         onSetPosition={setPosition}
         onSetHidingSpot={setHidingSpot}
+        onGuess={guess}
+        onAsk={askQuestion}
+        onLeave={leaveLobby}
       />
     );
   } else if (session) {

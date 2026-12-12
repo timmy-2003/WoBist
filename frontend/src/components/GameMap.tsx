@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import type { FeatureCollection } from 'geojson';
+import { useEffect, useRef } from 'react';
 import {
+  GeoJSONSource,
   Map as MapLibreMap,
   Marker,
   NavigationControl,
@@ -8,7 +10,8 @@ import {
   type MapMouseEvent,
 } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import type { LngLat, Player } from '../../../shared/socket-events.ts';
+import type { LngLat } from '../../../shared/socket-events.ts';
+import { circlePolygon } from '../lib/geo.ts';
 
 // MapLibre 6 sucht seinen Worker neben der eigenen Datei. Vite bündelt MapLibre um,
 // dort gibt es die Datei nicht und es bleibt bei einer grauen Fläche. Daher die URL explizit setzen.
@@ -16,26 +19,65 @@ setWorkerUrl(maplibreWorkerUrl);
 
 const VIENNA_CENTER: LngLatLike = [16.3738, 48.2082];
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+const AREA_SOURCE = 'areas';
 
-type PlacementTarget = 'hidingSpot' | 'position';
+export type PointVariant =
+  | 'own'
+  | 'other'
+  | 'eliminated'
+  | 'hiding-spot'
+  | 'guess-hit'
+  | 'guess-miss'
+  | 'thermometer'
+  | 'thermometer-closer';
 
-const PLACEMENT_LABELS: Record<PlacementTarget, string> = {
-  hidingSpot: 'dein Versteck',
-  position: 'deine Position',
+/** Punkt auf der Karte mit Beschriftung */
+export interface MapPoint {
+  key: string;
+  position: LngLat;
+  label: string;
+  variant: PointVariant;
+  /** Blasser dargestellt, z. B. eine veraltete Antwort */
+  faded?: boolean;
+}
+
+export type AreaVariant = 'miss' | 'radar-within' | 'radar-outside';
+
+/** Kreisfläche mit echtem Radius, z. B. ein Fehltipp oder eine Radar-Antwort */
+export interface MapArea {
+  center: LngLat;
+  radiusMeters: number;
+  variant: AreaVariant;
+  faded?: boolean;
+}
+
+const AREA_COLORS: Record<AreaVariant, string> = {
+  miss: '#b3261e',
+  'radar-within': '#2f9e44',
+  'radar-outside': '#868e96',
 };
 
 interface GameMapProps {
-  players: Player[];
-  playerId: string;
-  hidingSpot: LngLat | null;
-  /** Liefern eine Fehlermeldung oder null bei Erfolg */
-  onSetPosition: (position: LngLat) => Promise<string | null>;
-  onSetHidingSpot: (hidingSpot: LngLat) => Promise<string | null>;
+  points: MapPoint[];
+  areas: MapArea[];
+  /** Gesetzt heißt: Der nächste Tipp auf die Karte wählt einen Punkt aus */
+  onPick: ((lngLat: LngLat) => void) | null;
 }
 
-function createMarkerElement(label: string, variant: 'own' | 'other' | 'hiding-spot'): HTMLElement {
+function toFeatureCollection(areas: MapArea[]): FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: areas.map((area) => ({
+      type: 'Feature',
+      properties: { color: AREA_COLORS[area.variant], opacity: area.faded ? 0.3 : 1 },
+      geometry: circlePolygon(area.center, area.radiusMeters),
+    })),
+  };
+}
+
+function createMarkerElement({ label, variant, faded }: MapPoint): HTMLElement {
   const element = document.createElement('div');
-  element.className = `map-marker map-marker--${variant}`;
+  element.className = `map-marker map-marker--${variant}${faded ? ' map-marker--faded' : ''}`;
 
   const text = document.createElement('span');
   text.className = 'map-marker-label';
@@ -45,11 +87,11 @@ function createMarkerElement(label: string, variant: 'own' | 'other' | 'hiding-s
   return element;
 }
 
-export default function GameMap({ players, playerId, hidingSpot, onSetPosition, onSetHidingSpot }: GameMapProps) {
+export default function GameMap({ points, areas, onPick }: GameMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const [placing, setPlacing] = useState<PlacementTarget | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Flächen können sich ändern, bevor der Kartenstil geladen ist; beim Laden gilt der neueste Stand
+  const areasRef = useRef(areas);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -61,6 +103,21 @@ export default function GameMap({ players, playerId, hidingSpot, onSetPosition, 
       zoom: 12,
     });
     map.addControl(new NavigationControl(), 'top-right');
+    map.on('load', () => {
+      map.addSource(AREA_SOURCE, { type: 'geojson', data: toFeatureCollection(areasRef.current) });
+      map.addLayer({
+        id: 'areas-fill',
+        type: 'fill',
+        source: AREA_SOURCE,
+        paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['*', 0.15, ['get', 'opacity']] },
+      });
+      map.addLayer({
+        id: 'areas-outline',
+        type: 'line',
+        source: AREA_SOURCE,
+        paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-opacity': ['get', 'opacity'] },
+      });
+    });
     mapRef.current = map;
 
     return () => {
@@ -69,18 +126,16 @@ export default function GameMap({ players, playerId, hidingSpot, onSetPosition, 
     };
   }, []);
 
-  const place = async (target: PlacementTarget, lngLat: LngLat) => {
-    setPlacing(null);
-    setError(target === 'hidingSpot' ? await onSetHidingSpot(lngLat) : await onSetPosition(lngLat));
-  };
+  useEffect(() => {
+    areasRef.current = areas;
+    void mapRef.current?.getSource<GeoJSONSource>(AREA_SOURCE)?.setData(toFeatureCollection(areas));
+  }, [areas]);
 
-  // Im Setz-Modus setzt der nächste Tipp auf die Karte den Punkt.
-  // Ohne Abhängigkeitsliste, damit der Handler immer die aktuellen Props verwendet.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !placing) return;
+    if (!map || !onPick) return;
 
-    const onClick = (event: MapMouseEvent) => void place(placing, { lng: event.lngLat.lng, lat: event.lngLat.lat });
+    const onClick = (event: MapMouseEvent) => onPick({ lng: event.lngLat.lng, lat: event.lngLat.lat });
     map.on('click', onClick);
     map.getCanvas().style.cursor = 'crosshair';
 
@@ -88,60 +143,18 @@ export default function GameMap({ players, playerId, hidingSpot, onSetPosition, 
       map.off('click', onClick);
       map.getCanvas().style.cursor = '';
     };
-  });
+  }, [onPick]);
 
-  // Marker bei jeder Änderung neu aufbauen; bei wenigen Spieler*innen reicht das
+  // Marker bei jeder Änderung neu aufbauen; bei wenigen Punkten reicht das
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    const markers: Marker[] = [];
-    for (const player of players) {
-      if (!player.position) continue;
-      const variant = player.id === playerId ? 'own' : 'other';
-      markers.push(
-        new Marker({ element: createMarkerElement(player.name, variant) }).setLngLat(player.position).addTo(map),
-      );
-    }
-    if (hidingSpot) {
-      markers.push(
-        new Marker({ element: createMarkerElement('Dein Versteck', 'hiding-spot') }).setLngLat(hidingSpot).addTo(map),
-      );
-    }
-
+    const markers = points.map((point) =>
+      new Marker({ element: createMarkerElement(point) }).setLngLat(point.position).addTo(map),
+    );
     return () => markers.forEach((marker) => marker.remove());
-  }, [players, playerId, hidingSpot]);
+  }, [points]);
 
-  const togglePlacing = (target: PlacementTarget) => {
-    setError(null);
-    setPlacing((current) => (current === target ? null : target));
-  };
-
-  return (
-    <div className="game">
-      <div ref={containerRef} className="game-map" />
-
-      <div className="map-controls">
-        {placing && <p className="map-controls-hint">Tippe auf die Karte, um {PLACEMENT_LABELS[placing]} zu setzen.</p>}
-        {error && <p className="error">{error}</p>}
-        <div className="map-controls-buttons">
-          <button
-            type="button"
-            className={placing === 'hidingSpot' ? '' : 'secondary'}
-            disabled={hidingSpot !== null}
-            onClick={() => togglePlacing('hidingSpot')}
-          >
-            {hidingSpot ? 'Versteck gesetzt' : 'Versteck setzen'}
-          </button>
-          <button
-            type="button"
-            className={placing === 'position' ? '' : 'secondary'}
-            onClick={() => togglePlacing('position')}
-          >
-            Position setzen
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+  return <div ref={containerRef} className="game-map" />;
 }
