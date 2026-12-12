@@ -76,6 +76,8 @@ function PoiRadiusForm({ onAsk, onPreview }: QuestionFormProps) {
   // Erst nach einer kurzen Tipp-Pause suchen; veraltete Anfragen werden abgebrochen
   useEffect(() => {
     const trimmed = query.trim();
+    // Gerade einen Vorschlag gewählt: Sein Name steht jetzt im Feld, die Liste bleibt wie sie ist
+    if (selected && trimmed === selected.name) return;
     if (trimmed.length < MIN_QUERY_LENGTH) {
       setSearch({ status: 'idle' });
       return;
@@ -97,6 +99,7 @@ function PoiRadiusForm({ onAsk, onPreview }: QuestionFormProps) {
       clearTimeout(timer);
       controller.abort();
     };
+    // Nur auf Eingaben reagieren; `selected` allein löst keine Suche aus
   }, [query, group]);
 
   // Den gewählten Ort samt Umkreis schon vor dem Fragen auf der Karte zeigen
@@ -144,7 +147,10 @@ function PoiRadiusForm({ onAsk, onPreview }: QuestionFormProps) {
                 type="button"
                 className={selected?.id === poi.id ? 'is-selected' : ''}
                 aria-pressed={selected?.id === poi.id}
-                onClick={() => setSelected(poi)}
+                onClick={() => {
+                  setSelected(poi);
+                  setQuery(poi.name);
+                }}
               >
                 <strong>{poi.name}</strong>
                 <small>{poiDetails(poi)}</small>
@@ -177,6 +183,12 @@ function PoiRadiusForm({ onAsk, onPreview }: QuestionFormProps) {
 export const poiRadiusUi: QuestionUi<'poiRadius'> = {
   type: 'poiRadius',
   label: 'Ort: Ist ein Versteck in der Nähe eines Ortes?',
+  icon: (
+    <>
+      <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </>
+  ),
   Form: PoiRadiusForm,
   describe: (answer, number) => {
     const detail = answer.poi.street ?? formatLines(answer.poi.lines);

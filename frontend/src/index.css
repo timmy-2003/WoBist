@@ -103,11 +103,9 @@ body:has(.app--playing) { background: #e5ddcb; }
 .map-brand { display: flex; align-items: center; gap: 10px; align-self: stretch; padding: 16px 30px 16px 26px; color: #172431; background: linear-gradient(#fff, #edeeec); border-radius: 0 0 32px 0; white-space: nowrap; }
 .map-brand span { font-size: clamp(20px, 2.4vw, 32px); font-weight: 900; letter-spacing: -0.06em; }
 .map-brand svg { width: 36px; height: 42px; stroke-width: 3; }
-.map-session-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 0; }
-.map-session-info strong { overflow: hidden; max-width: 160px; white-space: nowrap; text-overflow: ellipsis; font-size: 19px; font-weight: 800; }
-.map-session-label { color: #bec8cf; font-size: 9px; font-weight: 800; letter-spacing: 0.13em; white-space: nowrap; }
-.map-live { display: flex; align-items: center; gap: 7px; padding: 8px 20px 8px 0; color: #d0ff20; font-size: 13px; font-weight: 750; }
-.map-live > span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+/* Leben in der Kopfzeile, auf allen Bildschirmgrößen sichtbar */
+.map-lives { display: flex; gap: 5px; padding: 12px 0; color: #ff4d4f; font-size: 28px; line-height: 1; }
+.map-lives .life-empty { color: #ffffff30; }
 .map-hud-actions { display: flex; gap: 14px; }
 .map-players-button { gap: 10px; padding-inline: 18px; font-size: 23px; font-weight: 850; }
 .map-tools { display: flex; flex-direction: column; gap: 12px; position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: 196px; z-index: 4; }
@@ -152,8 +150,7 @@ body:has(.app--playing) { background: #e5ddcb; }
 @media (max-width: 1000px) {
   .map-hud { gap: 14px; }
   .map-session { gap: 16px; }
-  .map-live { display: none; }
-  .map-session-info { padding-right: 22px; }
+  .map-lives { padding-right: 22px; }
   .map-gesture-hint { display: none; }
 }
 @media (max-width: 650px) {
@@ -164,7 +161,7 @@ body:has(.app--playing) { background: #e5ddcb; }
   .map-brand { padding: 12px 16px; gap: 7px; border-radius: 0; }
   .map-brand span { font-size: 21px; }
   .map-brand svg { width: 24px; height: 31px; }
-  .map-session-info { display: none; }
+  .map-lives { gap: 2px; padding: 0 14px 0 0; font-size: 19px; }
   .map-hud-actions { gap: 8px; }
   .map-players-button { gap: 5px; padding-inline: 10px; font-size: 17px; }
   .map-players-button svg { width: 20px; }
@@ -191,49 +188,11 @@ body:has(.app--playing) { background: #e5ddcb; }
 }
 @media (prefers-reduced-motion: reduce) { .game-map-screen button { transition: none; } }
 
-.map-controls {
-  position: absolute;
-  right: 1rem;
-  bottom: 1.5rem;
-  left: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  max-width: 28rem;
-  max-height: 55%;
-  margin: 0 auto;
-  padding: 0.75rem;
-  overflow-y: auto;
-  border-radius: 0.75rem;
-  background: rgb(255 255 255 / 0.95);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
-}
 
-.map-controls-hint {
-  margin: 0;
-  font-size: 0.9rem;
-}
 
-.map-controls-buttons {
-  display: flex;
-  gap: 0.5rem;
-}
 
-.map-controls-buttons button {
-  flex: 1;
-}
 
-.map-controls-status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 
-.lives {
-  color: #b3261e;
-  font-size: 1.25rem;
-  letter-spacing: 0.1rem;
-}
 
 .question-form {
   display: flex;
@@ -250,20 +209,7 @@ select {
   font: inherit;
 }
 
-.answer-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0.5rem 0 0;
-  border-top: 1px solid #ddd;
-  font-size: 0.85rem;
-  list-style: none;
-}
 
-.answer-list .stale {
-  color: #999;
-}
 
 /* Startbildschirm, Beitreten, Warteraum */
 

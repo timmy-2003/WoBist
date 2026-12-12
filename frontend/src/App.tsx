@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 import type {
   GuessResult,
   LngLat,
@@ -16,9 +16,10 @@ import RoundResult from './components/RoundResult.tsx';
 import StatusMessage from './components/StatusMessage.tsx';
 import WaitingRoom from './components/WaitingRoom.tsx';
 import { socket } from './lib/socket.ts';
+import logoUrl from './assets/logo.png';
 
 // Routen:
-//   /                          Lobby-Liste
+//   /                          Lobby-Liste (auch erreichbar, wenn man in einer Lobby ist; man bleibt dann drin)
 //   /lobby/:lobbyId/beitreten  Name eingeben
 //   /lobby/:lobbyId            Warteraum, Spiel oder Rundenergebnis, je nach eigener Sitzung
 // Nach einem Neuladen holt sich die App ihre Sitzung vom Server (session:resume) und landet wieder hier.
@@ -194,7 +195,16 @@ export default function App() {
   return (
     <div className={`app${playing ? ' app--playing' : ''}`}>
       <header className="app-header">
-        <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>Wo (b)ist?</h1>
+        <h1>
+          {/* Zur Startseite nur außerhalb einer Lobby; in Warteraum, Spiel und Ergebnis ist das Logo nur ein Bild */}
+          {session ? (
+            <img className="app-logo" src={logoUrl} alt="Wo (b)ist?" />
+          ) : (
+            <Link to="/" className="app-logo-link" aria-label="Wo (b)ist? – zur Startseite">
+              <img className="app-logo" src={logoUrl} alt="" />
+            </Link>
+          )}
+        </h1>
       </header>
       {!connected && session && (
         <div className="connection-lost" role="status">Verbindung unterbrochen, wird wiederhergestellt …</div>
@@ -203,11 +213,14 @@ export default function App() {
         <Route
           path="/"
           element={
-            session ? (
-              <Navigate to={lobbyPath(session.lobby.id)} replace />
-            ) : (
-              <LobbyList lobbies={lobbies} connected={connected} notice={notice} onSelect={selectLobby} />
-            )
+            <LobbyList
+              lobbies={lobbies}
+              connected={connected}
+              notice={notice}
+              currentLobby={session?.lobby ?? null}
+              onReturn={() => session && navigate(lobbyPath(session.lobby.id))}
+              onSelect={selectLobby}
+            />
           }
         />
         <Route path="/lobby/:lobbyId/beitreten" element={<JoinRoute lobbies={lobbies} session={session} onJoin={joinLobby} />} />

@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { AnswerOf, LngLat, Question, QuestionType } from '../../../shared/socket-events.ts';
 import type { MapArea, MapPoint } from '../components/GameMap.tsx';
 
@@ -31,8 +31,12 @@ export interface AnswerMapLayers {
 /** Alles, was das Frontend zu einem Fragentyp wissen muss */
 export interface QuestionUi<T extends QuestionType> {
   type: T;
-  /** Eintrag in der Auswahlliste */
+  /** „Kurzname: Frage“; der Kurzname steht in der Toolbar */
   label: string;
+  /** SVG-Inhalt (viewBox 0 0 24 24, Linien) für den Button in der Toolbar */
+  icon: ReactNode;
+  /** Optional: höchstens `count` Fragen pro `windowMs`; muss zur Prüfung im Backend passen */
+  limit?: { count: number; windowMs: number };
   /** Eingabe der Parameter, inklusive Button zum Fragen */
   Form: ComponentType<QuestionFormProps>;
   /** Antwort als Satz; `number` ist die laufende Nummer der Frage (#1, #2, …) */

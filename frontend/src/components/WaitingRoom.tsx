@@ -15,6 +15,8 @@ interface WaitingRoomProps {
 export default function WaitingRoom({ lobby, playerId, onStart, onLeave }: WaitingRoomProps) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Muss zu MIN_PLAYERS_TO_START in backend/src/lobby/lobbies.ts passen
+  const enoughPlayers = lobby.players.length >= 2;
 
   const handleStart = async () => {
     if (pending) return;
@@ -44,7 +46,8 @@ export default function WaitingRoom({ lobby, playerId, onStart, onLeave }: Waiti
       </ul>
 
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
-      <button type="button" disabled={pending} onClick={handleStart}>
+      {!enoughPlayers && <StatusMessage>Zum Starten braucht es mindestens 2 Spieler*innen. Teile die Lobby mit jemandem.</StatusMessage>}
+      <button type="button" disabled={pending || !enoughPlayers} onClick={handleStart}>
         {pending ? 'Spiel startet …' : '▶ Spiel starten'}
       </button>
       <button type="button" className="secondary" disabled={pending} onClick={onLeave}>

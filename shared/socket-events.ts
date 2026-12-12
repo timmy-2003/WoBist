@@ -55,8 +55,11 @@ export interface LobbyState {
   /** So nah muss ein Tipp an einem Versteck liegen, damit er trifft */
   guessRadiusMeters: number;
   winnerName: string | null;
-  /** Zählt bei jedem Spielstart hoch; unterscheidet Runden, z. B. für im Browser gemerkte Antworten */
-  round: number;
+  /**
+   * Zufällige ID der Runde, neu bei jedem Spielstart; leer vor der ersten Runde. Unterscheidet Runden
+   * auch über Server-Neustarts hinweg, z. B. für im Browser gemerkte Antworten (ein Zähler finge wieder bei 1 an).
+   */
+  gameId: string;
 }
 
 /** Was eine Person nach dem Neuladen braucht, um weiterzuspielen */

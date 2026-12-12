@@ -21,6 +21,7 @@ Vor jedem Commit: `npm run typecheck && npm test && npm run build`.
 ```
 shared/socket-events.ts   Typen aller Socket-Events, LobbyState, Player (nur Typen)
 shared/questions.ts       Frage- und Antworttypen, je Typ ein Interface
+shared/data/              Daten für Frontend und Backend, z. B. wien-grenze.json (Stadtgrenze)
 backend/src/
   lobby/lobbies.ts        Lobbies, Phasen, Verstecke, Tipps (Arbeitsspeicher)
   game/events.ts          Spiel-Ereignisse (game:started, player:found, guess:missed, game:finished)
@@ -55,7 +56,8 @@ Neuladen: Jeder Browser-Tab hat ein geheimes Token (`sessionStorage`, `frontend/
 ## Regeln für den Code
 
 - **Backend ohne Build:** Node ≥ 24 führt `.ts` direkt aus. Relative Imports mit Endung (`./db.ts`). Keine TypeScript-Syntax, die Code erzeugt: kein `enum`, `namespace`, keine Constructor-Parameter-Properties (`erasableSyntaxOnly`).
-- **shared/** enthält nur Typen und wird nur mit `import type` importiert.
+- **shared/** enthält Typen (nur mit `import type` importieren) und unter `shared/data/` JSON-Daten für beide Seiten. Das Frontend importiert sie, das Backend liest sie mit `readFileSync` (Vorbild `backend/src/vienna.ts`).
+- **Gespielt wird nur in Wien:** Versteck, Position und Tipp außerhalb der Stadtgrenze lehnt `lobby/lobbies.ts` ab (`requireInVienna`).
 - **Fehler für Nutzer*innen** als `LobbyError` werfen; `respond()` gibt die Meldung per Acknowledgement zurück. Andere Fehler werden geloggt und als „Unbekannter Fehler“ gemeldet.
 - **Eingaben vom Client sind ungeprüft:** Koordinaten mit `parseLngLat()`, Fragen im jeweiligen Handler validieren.
 - **Verstecke verlassen den Server nie** (nur `hasHidingSpot`), außer das eigene an die Person selbst (`session:resume`). Fragen und Antworten gehen nur an die fragende Person.

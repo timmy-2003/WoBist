@@ -1,7 +1,12 @@
 /* Shared lobby design: warm white, lime and a bright city backdrop. */
 .app:not(.app--playing) { min-height: 100%; height: auto; color: #172431; background: radial-gradient(ellipse at 85% 0%, #c4e8f4, transparent 55%), linear-gradient(#e9f4f3, #f3f2e9 65%); }
-.app:not(.app--playing) > .app-header { width: min(1200px, calc(100% - 48px)); margin: 24px auto 0; padding: 21px 28px; border: 2px solid white; border-radius: 24px; background: #fffffff2; box-shadow: 0 7px 25px #213c4d10; }
+.app:not(.app--playing) > .app-header { width: min(1200px, calc(100% - 48px)); margin: 24px auto 0; padding: 8px 28px; border: 2px solid white; border-radius: 24px; background: #fffffff2; box-shadow: 0 7px 25px #213c4d10; }
 .app:not(.app--playing) .app-header h1 { font-size: 26px; font-weight: 900; letter-spacing: -.06em; }
+/* Logo (Pin und Schriftzug, Querformat 3:1); weißer Hintergrund wie die Kopfzeile */
+.app-logo { display: block; width: auto; max-width: 100%; height: 90px; }
+.app-logo-link { display: block; border-radius: 12px; }
+.app-logo-link:focus-visible { outline: 3px solid #7d9d13; outline-offset: 3px; }
+.lobby-page button.lobby-return { margin-top: 8px; padding: 8px 12px; font-size: 12px; }
 .lobby-page { width: min(1200px, calc(100% - 48px)); margin: 0 auto; padding: 28px 0 22px; }
 .lobby-hero { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 30px; padding: 20px 34px 32px; }
 .lobby-eyebrow { color: #657652; font-size: 10px; font-weight: 850; letter-spacing: .16em; }
@@ -16,6 +21,8 @@
 .lobby-count { padding: 8px 12px; border: 1px solid #e4e9dc; border-radius: 30px; background: #f3f5ef; color: #5b6b50; font-size: 11px; font-weight: 750; white-space: nowrap; }
 .lobby-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 0; padding: 0; list-style: none; }
 .lobby-room-card { overflow: hidden; border: 1px solid #e4e8df; border-radius: 22px; background: #fff; }
+/* Lobby mit Leuten drin: deutlich umrandet, damit man sieht, wo schon jemand wartet */
+.lobby-room-card--occupied { border: 3px solid #b7de2a; box-shadow: 0 0 0 4px #d0ff2033, 0 8px 22px #8fb21a26; }
 .lobby-room-art { position: relative; height: 116px; overflow: hidden; background: linear-gradient(130deg, #dceaba, #eef2db); }
 .lobby-room-art--1 { background: linear-gradient(130deg, #cae5ec, #e6f4f4); }
 .lobby-room-art--2 { background: linear-gradient(130deg, #efdbbf, #f9efdd); }
@@ -47,7 +54,7 @@
 .lobby-player-list strong { overflow-wrap: anywhere; font-size: 14px; }
 .lobby-you { margin-left: auto; padding: 5px 9px; border-radius: 20px; color: #3c511d; background: #ffffffb3; font-size: 10px; font-weight: 800; }
 @media (max-width: 760px) {
-  .app:not(.app--playing) > .app-header { width: calc(100% - 28px); margin-top: 14px; padding: 16px 18px; border-radius: 19px; }
+  .app:not(.app--playing) > .app-header { width: calc(100% - 28px); margin-top: 14px; padding: 6px 18px; border-radius: 19px; }
   .app:not(.app--playing) .app-header h1 { font-size: 22px; }
   .lobby-page { width: calc(100% - 28px); padding-top: 20px; }
   .lobby-hero { gap: 12px; padding: 16px 10px 24px; }
@@ -84,8 +91,7 @@
 }
 
 .app:not(.app--playing) .app-header h1 { display: flex; align-items: center; gap: 10px; }
-.app-header h1 svg { width: 25px; height: 30px; flex-shrink: 0; }
 .lobby-board > .status-message { margin-bottom: 18px; }
 .lobby-page button:disabled { cursor: not-allowed; }
 .lobby-room-body h3, .lobby-form-card > h2 { overflow-wrap: anywhere; }
-@media (max-width: 440px) { .app-header h1 svg { width: 20px; height: 25px; } }
+@media (max-width: 760px) { .app-logo { height: 64px; } }

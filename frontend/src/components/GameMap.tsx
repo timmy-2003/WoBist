@@ -8,10 +8,13 @@ import './MapMarkers.css';
 import './GameMap.css';
 import StatusMessage from './StatusMessage.tsx';
 import { gameMapStyle } from '../lib/map-style.ts';
+import { VIENNA_ATTRIBUTION, VIENNA_MAX_BOUNDS, viennaMask, viennaOutline } from '../lib/vienna.ts';
 
 setWorkerUrl(maplibreWorkerUrl);
 const VIENNA_CENTER: LngLatLike = [16.3738, 48.2082];
 const AREA_SOURCE = 'areas';
+/** Wie MAX_LIVES in backend/src/lobby/lobbies.ts */
+const MAX_LIVES = 3;
 
 export type PointVariant =
   | 'own'
@@ -32,6 +35,8 @@ export interface MapPoint {
   variant: PointVariant;
   /** Blasser dargestellt, z. B. eine veraltete Antwort */
   faded?: boolean;
+  /** Per Drag and Drop verschiebbar; das Ergebnis geht mit `key` an onPointMove */
+  draggable?: boolean;
 }
 
 export type AreaVariant = 'miss' | 'radar-within' | 'radar-outside' | 'preview';
@@ -47,7 +52,8 @@ export interface MapArea {
 const AREA_COLORS: Record<AreaVariant, string> = {
   miss: '#b3261e',
   'radar-within': '#2f9e44',
-  'radar-outside': '#868e96',
+  // Kein Versteck im Radius: rot, Treffer im Radius: grün
+  'radar-outside': '#e03131',
   preview: '#1f6feb',
 };
 
@@ -112,20 +118,22 @@ interface GameMapProps {
   lobby: LobbyState;
   playerId: string;
   onLeave: () => void;
-  onPositionMoveStart: () => void;
-  onPositionMove: (position: LngLat) => Promise<boolean>;
+  /** Ein verschiebbarer Punkt wird gerade gezogen */
+  onPointMoveStart: (key: string) => void;
+  /** Losgelassen; bei false springt der Marker an seine alte Stelle zurück */
+  onPointMove: (key: string, position: LngLat) => Promise<boolean>;
   /** Die Karte fliegt hierhin, sobald sich der Punkt ändert, z. B. zu einem in einer Frage gewählten Ort */
   focus?: LngLat | null;
 }
-export default function GameMap({ lobby, playerId, onLeave, points, areas, onPick, onPositionMoveStart, onPositionMove, focus }: GameMapProps) {
+export default function GameMap({ lobby, playerId, onLeave, points, areas, onPick, onPointMoveStart, onPointMove, focus }: GameMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const areasRef = useRef(areas);
   const markersRef = useRef(new Map<string, { marker: Marker; dragging: boolean; position: LngLat }>());
-  const positionMoveRef = useRef(onPositionMove);
-  const positionMoveStartRef = useRef(onPositionMoveStart);
-  positionMoveRef.current = onPositionMove;
-  positionMoveStartRef.current = onPositionMoveStart;
+  const pointMoveRef = useRef(onPointMove);
+  const pointMoveStartRef = useRef(onPointMoveStart);
+  pointMoveRef.current = onPointMove;
+  pointMoveStartRef.current = onPointMoveStart;
   const closeRef = useRef<HTMLButtonElement>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -144,7 +152,9 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
       zoom: cityZoom(containerRef.current),
       pitch: 55,
       bearing: -35,
-      minZoom: 5,
+      // Gespielt wird nur in Wien: nicht weiter weg verschieben oder herauszoomen
+      maxBounds: VIENNA_MAX_BOUNDS,
+      minZoom: 9,
       maxZoom: 19,
       maxPitch: 65,
       attributionControl: false,
@@ -165,6 +175,17 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
       const updateView = () => setIsometric(map.getPitch() > 15);
       map.on('moveend', updateView);
       updateView();
+      // Alles außerhalb Wiens grau überdecken, die Stadtgrenze als Linie; liegt über Straßen und Beschriftungen
+      map.addSource('vienna-mask', { type: 'geojson', data: viennaMask, attribution: VIENNA_ATTRIBUTION });
+      map.addLayer({ id: 'vienna-mask', type: 'fill', source: 'vienna-mask', paint: { 'fill-color': '#d9dde1', 'fill-opacity': 0.7 } });
+      map.addSource('vienna-outline', { type: 'geojson', data: viennaOutline });
+      map.addLayer({
+        id: 'vienna-outline',
+        type: 'line',
+        source: 'vienna-outline',
+        paint: { 'line-color': '#172431', 'line-width': 1.2, 'line-opacity': 0.6 },
+      });
+      // Kreise (Tipps, Antworten) danach, damit sie über der Maske liegen
       map.addSource(AREA_SOURCE, { type: 'geojson', data: toFeatureCollection(areasRef.current) });
       map.addLayer({
         id: 'areas-fill',
@@ -237,7 +258,7 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
     }
     for (const point of points) {
       let entry = markersRef.current.get(point.key);
-      const draggable = point.variant === 'own';
+      const draggable = point.draggable === true;
       if (!entry) {
         const element = createMarkerElement(point);
         const marker = new Marker({ element, draggable }).setLngLat(point.position).addTo(map);
@@ -248,13 +269,13 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
           marker.on('dragstart', () => {
             created.dragging = true;
             element.style.cursor = 'grabbing';
-            positionMoveStartRef.current();
+            pointMoveStartRef.current(point.key);
           });
           marker.on('dragend', async () => {
             created.dragging = false;
             element.style.cursor = 'grab';
             const { lng, lat } = marker.getLngLat();
-            const saved = await positionMoveRef.current({ lng, lat });
+            const saved = await pointMoveRef.current(point.key, { lng, lat });
             if (!saved && markersRef.current.get(point.key) === created) marker.setLngLat(created.position);
           });
         }
@@ -283,6 +304,7 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
       zoom: isometric ? map.getZoom() : Math.max(15, map.getZoom()), duration: motionDuration(650) });
   }
   function togglePanel(next: typeof panel) { setPanel((current) => current === next ? null : next); }
+  const lives = lobby.players.find((player) => player.id === playerId)?.lives ?? 0;
   const drawerTitle = panel === 'players' ? 'Mit dir unterwegs' : 'Dein Stadtspiel';
 
   return (
@@ -293,8 +315,11 @@ export default function GameMap({ lobby, playerId, onLeave, points, areas, onPic
         <button className="map-icon-button map-menu-button" onClick={() => togglePanel('menu')} aria-label="Spielmenü öffnen" aria-expanded={panel === 'menu'} aria-controls="map-drawer"><Icon name="menu" /></button>
         <div className="map-session">
           <div className="map-brand"><Icon name="pin" /><span>Wo (b)ist?</span></div>
-          <div className="map-session-info"><span className="map-session-label">{lobby.status === 'hiding' ? 'VERSTECKPHASE' : 'SUCHE LÄUFT'}</span><strong>{lobby.name}</strong></div>
-          <span className="map-live"><span />Live</span>
+          <span className="map-lives" aria-label={`${lives} von ${MAX_LIVES} Leben`}>
+            {Array.from({ length: MAX_LIVES }, (_, index) => (
+              <span key={index} aria-hidden="true" className={index < lives ? '' : 'life-empty'}>♥</span>
+            ))}
+          </span>
         </div>
         <div className="map-hud-actions">
           <button className="map-players-button" onClick={() => togglePanel('players')} aria-label={`${lobby.players.length} Spieler*innen anzeigen`} aria-expanded={panel === 'players'} aria-controls="map-drawer"><Icon name="people" /><span>{lobby.players.length}</span></button>

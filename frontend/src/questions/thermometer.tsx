@@ -21,6 +21,7 @@ function ThermometerForm({ onAsk, pickPoints }: QuestionFormProps) {
 export const thermometerUi: QuestionUi<'thermometer'> = {
   type: 'thermometer',
   label: 'Thermometer: Welcher Punkt hat das nächste Versteck?',
+  icon: <path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0Z" />,
   Form: ThermometerForm,
   describe: (answer, number) => {
     const [nearer, farther] = answer.closer === 'A' ? ['A', 'B'] : ['B', 'A'];

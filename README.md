@@ -51,8 +51,17 @@ Node.js mit Express, Socket.IO und SQLite (`node:sqlite`)
 
 Die Spielkarte zeigt Wien in einer isometrischen Vollbildansicht. Gebäude
 werden aus OpenFreeMap-Grundrissen mit verfügbaren Höhen als einfache
-3D-Volumen dargestellt. Stilisierte Parkbäume und Kartenbeschriftungen lassen
-sich in den Karteneinstellungen ein- und ausschalten.
+3D-Volumen dargestellt. Gespielt wird nur in Wien: Alles außerhalb der
+Stadtgrenze ist grau überdeckt, die Karte lässt sich nicht weit darüber
+hinaus verschieben, und Verstecke, Positionen und Tipps gehen nur innerhalb.
+
+#### Stadtgrenze
+
+Die Grenze kommt von Open Data Wien (Landesgrenze Wien, CC BY 4.0, Quellenangabe auf der Karte) und liegt vereinfacht (ca. 15 m Toleranz, rund 600 Punkte) in `shared/data/wien-grenze.json`. Das Frontend zeichnet damit die Maske, das Backend lehnt Verstecke, Positionen und Tipps außerhalb ab. Neu erzeugen:
+
+```bash
+node frontend/scripts/vienna-boundary.mjs   # optional: Toleranz in Metern, Standard 15
+```
 
 Geodaten mit Overpass: https://overpass-turbo.eu/
 
