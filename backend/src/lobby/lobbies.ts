@@ -1,5 +1,6 @@
 import type { LngLat, LobbyState, LobbyStatus, LobbySummary, Player } from '../../../shared/socket-events.ts';
 import { config } from '../config.ts';
+import { gameEvents } from '../game/events.ts';
 import { distanceMeters } from '../geo.ts';
 
 // Lobbies liegen vorerst nur im Arbeitsspeicher und sind nach einem Neustart leer.
@@ -75,6 +76,7 @@ function advancePhase(lobby: LobbyState): void {
     if (remaining.length <= 1) {
       lobby.status = 'finished';
       lobby.winnerName = remaining[0]?.name ?? null;
+      gameEvents.emit('game:finished', { lobbyId: lobby.id, winnerId: remaining[0]?.id ?? null, players: lobby.players });
     }
   }
 }
@@ -134,6 +136,25 @@ export function startGame(lobbyId: string): LobbyState {
   if (lobby.status !== 'waiting') throw new LobbyError('Das Spiel läuft bereits.');
 
   lobby.status = 'hiding';
+  gameEvents.emit('game:started', { lobbyId: lobby.id, players: lobby.players });
+  return lobby;
+}
+
+/** Nach Spielende zurück in den Warteraum: gleiche Spieler*innen, Verstecke, Positionen, Leben und Tipps zurückgesetzt */
+export function restartGame(lobbyId: string): LobbyState {
+  const lobby = getLobby(lobbyId);
+  requireStatus(lobby, 'finished');
+
+  for (const player of lobby.players) {
+    hidingSpots.delete(player.id);
+    player.position = null;
+    player.hasHidingSpot = false;
+    player.lives = MAX_LIVES;
+    player.eliminated = false;
+  }
+  lobby.status = 'waiting';
+  lobby.guesses = [];
+  lobby.winnerName = null;
   return lobby;
 }
 
@@ -182,9 +203,11 @@ export function guess(
   if (found.length > 0) {
     for (const other of found) other.eliminated = true;
     player.lives = MAX_LIVES;
+    gameEvents.emit('player:found', { lobbyId, finderId: playerId, foundIds: found.map((other) => other.id) });
   } else {
     player.lives -= 1;
     if (player.lives === 0) player.eliminated = true;
+    gameEvents.emit('guess:missed', { lobbyId, playerId, lives: player.lives });
   }
 
   const foundPlayerNames = found.map((other) => other.name);
@@ -193,8 +216,17 @@ export function guess(
   return { lobby, foundPlayerNames, lives: player.lives };
 }
 
-/** Für Fragen: fragende Person und die Verstecke aller anderen, die noch im Spiel sind */
-export function getQuestionContext(lobbyId: string, askerId: string): { asker: Player; otherHidingSpots: LngLat[] } {
+export interface QuestionContext {
+  lobby: LobbyState;
+  asker: Player;
+  /** Eigenes Versteck, z. B. für „Liegt ein Versteck im selben Bezirk wie meins?“ */
+  ownHidingSpot: LngLat;
+  /** Verstecke aller anderen, die noch im Spiel sind; nie leer */
+  otherHidingSpots: LngLat[];
+}
+
+/** Für Fragen: fragende Person, ihr Versteck und die Verstecke aller anderen, die noch im Spiel sind */
+export function getQuestionContext(lobbyId: string, askerId: string): QuestionContext {
   const lobby = getLobby(lobbyId);
   requireStatus(lobby, 'seeking');
   const asker = getPlayer(lobby, askerId);
@@ -205,5 +237,8 @@ export function getQuestionContext(lobbyId: string, askerId: string): { asker: P
     .map((player) => hidingSpots.get(player.id))
     .filter((hidingSpot) => hidingSpot !== undefined);
   if (otherHidingSpots.length === 0) throw new LobbyError('Es gibt keine Verstecke mehr zu suchen.');
-  return { asker, otherHidingSpots };
+  const ownHidingSpot = hidingSpots.get(askerId);
+  // In der Suchphase haben alle ein Versteck; fehlt es, ist der Zustand kaputt
+  if (!ownHidingSpot) throw new Error(`Versteck von ${askerId} fehlt in der Suchphase`);
+  return { lobby, asker, ownHidingSpot, otherHidingSpots };
 }
