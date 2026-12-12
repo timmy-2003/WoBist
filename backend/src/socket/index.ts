@@ -1,6 +1,14 @@
 import type { Server } from 'socket.io';
 import type { ClientToServerEvents, ServerToClientEvents } from '../../../shared/socket-events.ts';
-import { joinLobby, leaveLobby, listLobbies, LobbyError, startGame } from '../lobby/lobbies.ts';
+import {
+  joinLobby,
+  leaveLobby,
+  listLobbies,
+  LobbyError,
+  setHidingSpot,
+  setPosition,
+  startGame,
+} from '../lobby/lobbies.ts';
 
 interface SocketData {
   lobbyId?: string;
@@ -52,19 +60,48 @@ export function registerSocketHandlers(io: GameServer): void {
       }
     });
 
+    const requireLobbyId = (): string => {
+      const { lobbyId } = socket.data;
+      if (!lobbyId) throw new LobbyError('Du bist in keiner Lobby.');
+      return lobbyId;
+    };
+
     socket.on('lobby:leave', leaveCurrentLobby);
 
     socket.on('game:start', (ack) => {
       if (typeof ack !== 'function') return;
 
       try {
-        const { lobbyId } = socket.data;
-        if (!lobbyId) throw new LobbyError('Du bist in keiner Lobby.');
-
+        const lobbyId = requireLobbyId();
         const lobby = startGame(lobbyId);
         ack({ ok: true });
         io.to(room(lobbyId)).emit('lobby:update', lobby);
         broadcastLobbies();
+      } catch (err) {
+        ack({ ok: false, error: errorMessage(err) });
+      }
+    });
+
+    socket.on('player:setPosition', (position, ack) => {
+      if (typeof ack !== 'function') return;
+
+      try {
+        const lobbyId = requireLobbyId();
+        const lobby = setPosition(lobbyId, socket.id, position);
+        ack({ ok: true });
+        io.to(room(lobbyId)).emit('lobby:update', lobby);
+      } catch (err) {
+        ack({ ok: false, error: errorMessage(err) });
+      }
+    });
+
+    // Bewusst kein Broadcast: Das Versteck kennen nur der Server und die eigene Person
+    socket.on('player:setHidingSpot', (hidingSpot, ack) => {
+      if (typeof ack !== 'function') return;
+
+      try {
+        setHidingSpot(requireLobbyId(), socket.id, hidingSpot);
+        ack({ ok: true });
       } catch (err) {
         ack({ ok: false, error: errorMessage(err) });
       }

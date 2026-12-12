@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { LobbyState, LobbySummary } from '../../shared/socket-events.ts';
+import type { LngLat, LobbyState, LobbySummary } from '../../shared/socket-events.ts';
 import GameMap from './components/GameMap.tsx';
 import JoinLobby from './components/JoinLobby.tsx';
 import LobbyList from './components/LobbyList.tsx';
@@ -9,6 +9,8 @@ import { socket } from './lib/socket.ts';
 interface Session {
   playerId: string;
   lobby: LobbyState;
+  /** Eigenes Versteck; kommt nie über `lobby:update`, daher nur hier gemerkt */
+  hidingSpot: LngLat | null;
 }
 
 export default function App() {
@@ -47,7 +49,7 @@ export default function App() {
     const result = await socket.emitWithAck('lobby:join', { lobbyId, playerName });
     if (!result.ok) return result.error;
 
-    setSession({ playerId: result.playerId, lobby: result.lobby });
+    setSession({ playerId: result.playerId, lobby: result.lobby, hidingSpot: null });
     setSelectedLobbyId(null);
     return null;
   };
@@ -62,6 +64,19 @@ export default function App() {
     return result.ok ? null : result.error;
   };
 
+  const setPosition = async (position: LngLat): Promise<string | null> => {
+    const result = await socket.emitWithAck('player:setPosition', position);
+    return result.ok ? null : result.error;
+  };
+
+  const setHidingSpot = async (hidingSpot: LngLat): Promise<string | null> => {
+    const result = await socket.emitWithAck('player:setHidingSpot', hidingSpot);
+    if (!result.ok) return result.error;
+
+    setSession((current) => current && { ...current, hidingSpot });
+    return null;
+  };
+
   const selectLobby = (lobbyId: string) => {
     setNotice(null);
     setSelectedLobbyId(lobbyId);
@@ -71,7 +86,15 @@ export default function App() {
 
   let content;
   if (session?.lobby.status === 'running') {
-    content = <GameMap />;
+    content = (
+      <GameMap
+        players={session.lobby.players}
+        playerId={session.playerId}
+        hidingSpot={session.hidingSpot}
+        onSetPosition={setPosition}
+        onSetHidingSpot={setHidingSpot}
+      />
+    );
   } else if (session) {
     content = (
       <WaitingRoom lobby={session.lobby} playerId={session.playerId} onStart={startGame} onLeave={leaveLobby} />
